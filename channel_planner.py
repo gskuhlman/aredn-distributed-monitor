@@ -55,6 +55,7 @@ import time
 from datetime import datetime, timedelta
 from statistics import median
 
+import band_check
 import channel_map as cm
 import config
 import database
@@ -184,7 +185,9 @@ def _num(v):
 
 
 def _span(freq, width):
-    return freq - width / 2, freq + width / 2
+    """Edges of a channel as AREDN lays it out: up to 20 MHz centred on the
+    listed frequency, 40/80 MHz from freq - 10 up to freq + width - 10."""
+    return band_check.true_span(freq, width)
 
 
 def _relation(c1, c2):
@@ -460,9 +463,12 @@ def _groups(planned, radios, links, move_clients):
 def _candidates(band, widths):
     out = []
     for w in widths:
-        f = STEP_MHZ * math.ceil((band[0] + w / 2) / STEP_MHZ)  # first 5 MHz centre that fits
-        while f + w / 2 <= band[1]:
-            if f - w / 2 >= band[0]:
+        # Every listed frequency on the 5 MHz grid whose AREDN span fits the
+        # band; 40/80 MHz only where AREDN accepts the block's first channel.
+        f = STEP_MHZ * math.floor((band[0] - w) / STEP_MHZ)
+        while f <= band[1] + w:
+            lo, hi = _span(float(f), float(w))
+            if lo >= band[0] and hi <= band[1] and band_check.valid_primary(f, w):
                 out.append((float(f), float(w)))
             f += STEP_MHZ
     return out

@@ -59,3 +59,19 @@ def test_api_band_check(mesh):
     data = app_module.app.test_client().get('/api/band-check').get_json()
     assert data['count'] == 1 and data['radios'][0]['name'] == 'col-w'
     assert 'Part 15' in data['note']
+
+
+def test_planner_and_channel_map_use_aredn_layout():
+    import channel_map
+    import channel_planner as cp
+    assert cp._span(5660, 40) == (5650, 5690)
+    assert cp._gap((5660, 40), (5700, 20)) == 0          # 5690 meets 5690
+    cands = cp._candidates((5650, 5925), [40])
+    assert (5660.0, 40.0) in cands and (5865.0, 40.0) in cands   # ch 132, 173
+    assert (5670.0, 40.0) not in cands                     # ch 134 is not a 40 MHz start
+    assert all(lo >= 5650 and hi <= 5925 for lo, hi in (cp._span(*c) for c in cands))
+    assert (5920.0, 20.0) not in cp._candidates((5650, 5925), [20])
+    r = {'frequency': 5660.0, 'chanbw': 40}
+    channel_map._apply_span(r)
+    assert (r['low'], r['high'], r['outside_ham']) == (5650, 5690, False)
+    assert band_check.valid_primary(5745, 80) and not band_check.valid_primary(5765, 80)

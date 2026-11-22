@@ -230,9 +230,10 @@ def test_drift_and_planner_use_ssh_settings(ssh, monkeypatch):
     busy = ssh_health.busy_samples(24)
     assert busy['w0aa-col-sq-2mmc']['others_pct'] == 5.0
     import channel_planner as cp
-    g = {'members': ['a'], 'busy_refs': [{'name': 'a', 'frequency': 5670, 'chanbw': 40, 'low': 5650, 'high': 5690,
+    # AREDN 40 MHz on ch 132 (5660) covers 5650-5690 (block runs upward).
+    g = {'members': ['a'], 'busy_refs': [{'name': 'a', 'frequency': 5660, 'chanbw': 40, 'low': 5650, 'high': 5690,
                                           'others_pct': 20.0}]}
-    cost, ref = cp._measured_busy(g, (5670, 40))
+    cost, ref = cp._measured_busy(g, (5660, 40))
     assert cost == cp.BUSY_PCT_COST * 20 and ref['overlap_pct'] == 100
     assert cp._measured_busy(g, (5800, 20)) == (0, None)
 

@@ -288,8 +288,10 @@ const Spectrum = {
                     out.push(`<text class="sp-ours-text" x="${bx + bw / 2}" y="${by + barH / 2 + 2}" text-anchor="middle">${this.esc(name)}</text>`);
                 }
                 if (o.what_if && o.original && o.original.frequency) {
-                    const w0 = (o.original.chanbw || 20) / 2;
-                    const ox = x(o.original.frequency - w0), ow = x(o.original.frequency + w0) - ox;
+                    // AREDN layout: up to 20 MHz centred; 40/80 MHz from f - 10 upward.
+                    const w0 = o.original.chanbw || 20, f0 = o.original.frequency;
+                    const lo0 = w0 > 20 ? f0 - 10 : f0 - w0 / 2;
+                    const ox = x(lo0), ow = x(lo0 + w0) - ox;
                     out.push(`<rect class="sp-ours-old" x="${ox}" y="${by}" width="${ow}" height="${barH - 2}" rx="3"><title>${this.esc(o.name)} today</title></rect>`);
                 }
             });

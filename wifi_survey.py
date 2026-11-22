@@ -30,6 +30,7 @@ from html.parser import HTMLParser
 
 import requests
 
+import band_check
 import config
 import database
 import infra_audit as ia
@@ -501,7 +502,8 @@ def detail(node=None, site=None, low=5150.0, high=5925.0):
         if r and r.get('frequency'):
             w = r.get('chanbw') or 20.0
             ours.append({'name': n, 'frequency': r['frequency'], 'chanbw': w,
-                         'low': r['frequency'] - w / 2, 'high': r['frequency'] + w / 2,
+                         'low': band_check.true_span(r['frequency'], w)[0],
+                         'high': band_check.true_span(r['frequency'], w)[1],
                          'scanned': n in scans})
     return {'title': title, 'site': code, 'scans': [{'node': n, 'taken_at': a[0]['taken_at'], 'source': a[0]['source'],
                                                      'aps': len(a)} for n, a in sorted(scans.items())],

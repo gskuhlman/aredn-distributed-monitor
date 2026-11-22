@@ -54,7 +54,7 @@ def _add(findings, severity, category, title, detail, nodes=(), site=None,
 def _span(r):
     """Occupied spectrum (lo, hi) in MHz."""
     f, bw = r.get('frequency'), r.get('chanbw') or 20
-    return (f - bw / 2, f + bw / 2) if f else None
+    return band_check.true_span(f, bw) if f else None  # AREDN layout (40/80 MHz run upward)
 
 
 def spectral_gap(a, b):

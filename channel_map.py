@@ -182,13 +182,12 @@ def _apply_span(r):
         r.update(low=None, high=None, band=None, low_channel=None, high_channel=None)
         return
     width = r.get('chanbw') or 20.0
-    r['low'], r['high'] = f - width / 2, f + width / 2
+    # AREDN's layout: up to 20 MHz centred on f; a 40/80 MHz block starts
+    # 10 MHz below its listed (lowest 20 MHz) channel and runs upward.
+    r['low'], r['high'] = band_check.true_span(f, width)
     r['band'] = band_of(f)
     r['low_channel'], r['high_channel'] = ia.freq_to_channel(r['low']), ia.freq_to_channel(r['high'])
-    # Judged on the channel's real edges (a 40 MHz channel sits above its
-    # listed frequency on AREDN), the same check as the Spectrum page note.
-    r['outside_ham'] = r['band'] == '5-ham' and band_check.check_span(
-        *band_check.true_span(f, r.get('chanbw')), f) is not None
+    r['outside_ham'] = r['band'] == '5-ham' and band_check.check_span(r['low'], r['high'], f) is not None
 
 
 def _transmitting(r):

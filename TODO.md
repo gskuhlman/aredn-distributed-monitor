@@ -468,6 +468,11 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       WiFi and TDWR below 5650, 6 GHz WiFi 6E/7 and licensed fixed links above 5925 (Part 15 needs
       certified gear; AREDN isn't). Edges use the radio's measured centre, so a 40 MHz channel is no
       longer drawn 10 MHz low: COL–MMC on 5660/40 really is 5650–5690, not below the band.
+- [x] 124. **40 MHz channels placed as AREDN does everywhere.** The channel planner, Channel
+      Map (conflicts, spans), Spectrum page and WiFi survey now put a 40/80 MHz channel from 10 MHz
+      below its listed channel upward, as AREDN does, instead of centring it. The planner only
+      suggests 40/80 MHz on channels AREDN accepts as a block start (5 GHz: 132, 140, 149, 157,
+      165, 173 for 40; 132, 149, 165 for 80).
 
 ## Pending radio work (outside the app)
 

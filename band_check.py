@@ -82,6 +82,25 @@ def true_span(freq, width, center1=None):
     return freq - width / 2, freq + width / 2
 
 
+# AREDN (hardware.uc HT40_FIRST, radios.uc RULE_VALID): 5 GHz channels a
+# 40 / 80 MHz block may start on (the listed, lowest 20 MHz channel).
+FIRST_CHANNELS = {
+    40: frozenset((36, 44, 52, 60, 100, 108, 116, 124, 132, 140, 149, 157, 165, 173, 184, 192)),
+    80: frozenset((36, 52, 100, 116, 132, 149, 165)),
+}
+
+
+def valid_primary(freq, width):
+    """Can AREDN set a `width` MHz channel listed at `freq`? Always true up to
+    20 MHz and outside 5 GHz; 40 / 80 MHz must start on an 802.11 pair."""
+    freq, width = _num(freq), _num(width) or 20.0
+    if freq is None or width <= 20 or freq < 5000:
+        return True
+    allowed = FIRST_CHANNELS.get(int(width))
+    ch = (freq - 5000) / 5
+    return allowed is None or (ch == int(ch) and int(ch) in allowed)
+
+
 def check_span(low, high, freq=None):
     """None when [low, high] sits inside its amateur band, else what sticks out."""
     if low is None or high is None:
