@@ -473,6 +473,9 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       below its listed channel upward, as AREDN does, instead of centring it. The planner only
       suggests 40/80 MHz on channels AREDN accepts as a block start (5 GHz: 132, 140, 149, 157,
       165, 173 for 40; 132, 149, 165 for 80).
+- [x] 125. **Scanning settings and Event Log are pages.** The header Settings and Event Log
+      buttons (slide-out panels) are gone: Scanning settings is a page under Admin (`#/settings`)
+      and Event Log a page under Nodes & links (`#/eventlog`), opened from the menu like the others.
 
 ## Pending radio work (outside the app)
 

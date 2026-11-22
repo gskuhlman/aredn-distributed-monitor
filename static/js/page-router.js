@@ -30,7 +30,7 @@ const PageRouter = {
             }));
             this.showSub(view, this.remembered(tab) || nav.querySelector('.subnav-btn')?.dataset.sub);
         });
-        // Menu entries that act instead of opening a page (e.g. Scanning settings).
+        // Menu entries that act instead of opening a page.
         document.querySelectorAll('[data-click]').forEach(el => el.addEventListener('click', () => {
             document.getElementById(el.dataset.click)?.click();
         }));

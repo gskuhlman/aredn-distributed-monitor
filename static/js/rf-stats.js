@@ -828,7 +828,7 @@ function initTabSwitching() {
     const allViews = [networkView, rfStatsView, nodesView, voipView, reportsView];
     // Pages that only need their view shown (plus the start-up below).
     const simpleViews = ['status', 'diagnostics', 'radio', 'routing', 'setup', 'maintenance', 'notifications', 'sites',
-        'incidents', 'services', 'syslog'];
+        'incidents', 'services', 'syslog', 'settings', 'eventlog'];
     let graphShown = false;
 
     tabBtns.forEach(btn => {

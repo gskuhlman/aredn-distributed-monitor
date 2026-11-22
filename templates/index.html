@@ -53,6 +53,7 @@
                             <button class="tab-btn" data-tab="rf-stats" title="RF links, pair diagnosis, and Link Stability (flapping and asymmetric links) at the bottom">Links</button>
                             <button class="tab-btn" data-tab="voip">VoIP &amp; Phones</button>
                             <button class="tab-btn" data-tab="services" title="Every advertised service by category, and the devices on each node">Services &amp; Devices</button>
+                            <button class="tab-btn" data-tab="eventlog" title="Nodes and links coming and going, frequency changes, scans and alarms">Event Log</button>
                         </div>
                         <div class="nav-group">
                             <div class="nav-group-title">Checks</div>
@@ -78,7 +79,7 @@
                             <div class="nav-group-title">Admin</div>
                             <button class="tab-btn" data-tab="maintenance">Maintenance</button>
                             <button class="tab-btn" data-tab="notifications">Notifications</button>
-                            <button type="button" class="nav-link nav-action" data-click="settings-btn">Scanning settings</button>
+                            <button class="tab-btn" data-tab="settings" title="Starting node, scan interval, retention, scan boundaries">Scanning settings</button>
                             <a class="nav-link" href="/account">Account &amp; my alerts, users</a>
                             <a class="nav-link" href="/admin">Login, database, SSH, collectors</a>
                             <a class="nav-link" href="/field/">Field mode</a>
@@ -119,8 +120,6 @@
                 <span id="status-text">Connecting...</span>
                 <span id="scan-when" class="scan-when" title="When the last scan finished and when the next one starts"></span>
                 <button id="scan-btn" class="btn btn-primary">Scan now</button>
-                <button id="log-btn" class="btn btn-secondary">Event Log</button>
-                <button id="settings-btn" class="btn btn-secondary">Settings</button>
             </div>
         </header>
         <!-- Shared filter bar (global-filter.js): one set of filters for every page -->
@@ -1073,6 +1072,125 @@
                             <div id="maint-panel"><p class="log-empty">Loading…</p></div>
                         </div>
                         <!-- End maintenance -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scanning settings page (Admin, network.js loadSettings/saveSettings) -->
+            <div id="settings-view" class="view-container">
+                <div class="nodes-container">
+                    <div class="diag-scroll">
+                        <div class="diag-section settings-page">
+                            <h3>Scanning settings <small class="form-hint">where the scan starts, how far and how often it goes, and how long data is kept</small></h3>
+                    <div class="form-group">
+                        <label for="starting-node">Starting Node:</label>
+                        <input type="text" id="starting-node" class="form-input"
+                               placeholder="localnode.local.mesh or 10.x.x.x">
+                        <small class="form-hint">Just enter hostname or IP address</small>
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="scan-selected-only">
+                            Scan only selected nodes
+                        </label>
+                        <small class="form-hint">Limits what the scanner polls (and the graph) to the selected nodes. A badge in the header shows while it is on.</small>
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="show-tunnels">
+                            Show Tunnel/Wireguard Links
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="max-depth">Max Discovery Depth:</label>
+                        <input type="number" id="max-depth" class="form-input" min="1" max="20" value="5">
+                        <small class="form-hint">Maximum hops from starting node (1-20)</small>
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="auto-scan" checked>
+                            Enable Automatic Scanning
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="poll-interval">Scan Interval (seconds):</label>
+                        <input type="number" id="poll-interval" class="form-input" min="10" max="600" value="30">
+                        <small class="form-hint">Time between automatic scans (10-600 seconds)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="link-remove-after">Dropped Link Display Retention (minutes):</label>
+                        <input type="number" id="link-remove-after" class="form-input" min="1" max="10080" value="60">
+                        <small class="form-hint">Dropped links are hidden from the graph after this time, but retained in the database</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-node-days">New Node Announcement Window (days):</label>
+                        <input type="number" id="new-node-days" class="form-input" min="1" max="3650" value="30">
+                        <small class="form-hint">Only nodes not seen in this window are announced as new</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="database-retention-days">Database Retention (days):</label>
+                        <input type="number" id="database-retention-days" class="form-input" min="1" max="3650" value="90">
+                        <small class="form-hint">Nodes and related local state older than this are deleted from SQLite</small>
+                    </div>
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="tdwr-nearby">
+                            TDWR weather radar in range
+                        </label>
+                        <small class="form-hint">Tick when an airport TDWR (5600–5650 MHz) is within about 50 km (30 mi) or in line of sight of the mesh: the channel planner, Spectrum and diagnostics then treat 5600–5650 as radar and avoid 5650–5660 too. Off: 5600–5650 is only "below the ham band" (Cedar Rapids: the nearest TDWR is Chicago, about 360 km / 225 mi away).</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Scan Boundaries:</label>
+                        <div id="scan-boundary-list" class="scan-boundary-list"><small class="form-hint">None</small></div>
+                        <small class="form-hint"><strong>Block</strong>: never poll the node, so nothing reached only through it is scanned. <strong>Stop</strong>: poll it but don't scan past it. Set from a node's panel or node page.</small>
+                    </div>
+                    <div class="form-group">
+                        <button id="save-settings" class="btn btn-primary">Save settings</button>
+                        <button id="save-layout" class="btn btn-secondary">Save node layout</button>
+                        <button id="reset-positions" class="btn btn-secondary">Reset node positions</button>
+                        <small class="form-hint">Save Node Layout stores current node positions in the database so the arrangement survives browser resets and nodes that come and go</small>
+                    </div>
+                    <div class="settings-info">
+                        <h3>Current Status</h3>
+                        <p>Nodes: <span id="node-count">0</span></p>
+                        <p>Links: <span id="link-count">0</span></p>
+                        <p>Last Scan: <span id="last-scan">Never</span></p>
+                    </div>
+                </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Log page (Nodes & links, network.js loadEventLog/renderEventLog) -->
+            <div id="eventlog-view" class="view-container">
+                <div class="nodes-container">
+                    <div class="diag-scroll">
+                        <div class="diag-section eventlog-page">
+                            <h3>Event Log <small class="form-hint">the last 200 events: nodes and links coming and going, frequency changes, scans and alarms</small>
+                                <button id="clear-log-btn" class="btn btn-secondary btn-small">Clear</button></h3>
+                            <div class="log-filters">
+                    <input type="text" id="log-node-search" class="form-input" placeholder="Search node/log text...">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="filter-nodes" checked>
+                        Nodes
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="filter-links" checked>
+                        Links
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="filter-freq" checked>
+                        Frequency
+                    </label>
+                    <label class="checkbox-label" title="Starting node, scans, maintenance and anything else">
+                        <input type="checkbox" id="filter-system" checked>
+                        System
+                    </label>
+                </div>
+                            <div id="log-content" class="log-content">
+                                <!-- Event log entries will be populated here -->
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2052,122 +2170,7 @@
                 </div>
             </aside>
 
-            <!-- Settings panel -->
-            <aside id="settings-panel" class="settings-panel hidden">
-                <div class="panel-header">
-                    <h2>Settings</h2>
-                    <button id="close-settings" class="btn-close">&times;</button>
-                </div>
-                <div class="panel-content">
-                    <div class="form-group">
-                        <label for="starting-node">Starting Node:</label>
-                        <input type="text" id="starting-node" class="form-input"
-                               placeholder="localnode.local.mesh or 10.x.x.x">
-                        <small class="form-hint">Just enter hostname or IP address</small>
-                    </div>
-                    <div class="form-group">
-                        <label class="checkbox-label">
-                            <input type="checkbox" id="scan-selected-only">
-                            Scan only selected nodes
-                        </label>
-                        <small class="form-hint">Limits what the scanner polls (and the graph) to the selected nodes. A badge in the header shows while it is on.</small>
-                    </div>
-                    <div class="form-group">
-                        <label class="checkbox-label">
-                            <input type="checkbox" id="show-tunnels">
-                            Show Tunnel/Wireguard Links
-                        </label>
-                    </div>
-                    <div class="form-group">
-                        <label for="max-depth">Max Discovery Depth:</label>
-                        <input type="number" id="max-depth" class="form-input" min="1" max="20" value="5">
-                        <small class="form-hint">Maximum hops from starting node (1-20)</small>
-                    </div>
-                    <div class="form-group">
-                        <label class="checkbox-label">
-                            <input type="checkbox" id="auto-scan" checked>
-                            Enable Automatic Scanning
-                        </label>
-                    </div>
-                    <div class="form-group">
-                        <label for="poll-interval">Scan Interval (seconds):</label>
-                        <input type="number" id="poll-interval" class="form-input" min="10" max="600" value="30">
-                        <small class="form-hint">Time between automatic scans (10-600 seconds)</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="link-remove-after">Dropped Link Display Retention (minutes):</label>
-                        <input type="number" id="link-remove-after" class="form-input" min="1" max="10080" value="60">
-                        <small class="form-hint">Dropped links are hidden from the graph after this time, but retained in the database</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-node-days">New Node Announcement Window (days):</label>
-                        <input type="number" id="new-node-days" class="form-input" min="1" max="3650" value="30">
-                        <small class="form-hint">Only nodes not seen in this window are announced as new</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="database-retention-days">Database Retention (days):</label>
-                        <input type="number" id="database-retention-days" class="form-input" min="1" max="3650" value="90">
-                        <small class="form-hint">Nodes and related local state older than this are deleted from SQLite</small>
-                    </div>
-                    <div class="form-group">
-                        <label class="checkbox-label">
-                            <input type="checkbox" id="tdwr-nearby">
-                            TDWR weather radar in range
-                        </label>
-                        <small class="form-hint">Tick when an airport TDWR (5600–5650 MHz) is within about 50 km (30 mi) or in line of sight of the mesh: the channel planner, Spectrum and diagnostics then treat 5600–5650 as radar and avoid 5650–5660 too. Off: 5600–5650 is only "below the ham band" (Cedar Rapids: the nearest TDWR is Chicago, about 360 km / 225 mi away).</small>
-                    </div>
-                    <div class="form-group">
-                        <label>Scan Boundaries:</label>
-                        <div id="scan-boundary-list" class="scan-boundary-list"><small class="form-hint">None</small></div>
-                        <small class="form-hint"><strong>Block</strong>: never poll the node, so nothing reached only through it is scanned. <strong>Stop</strong>: poll it but don't scan past it. Set from a node's panel or node page.</small>
-                    </div>
-                    <div class="form-group">
-                        <button id="save-settings" class="btn btn-primary">Save settings</button>
-                        <button id="save-layout" class="btn btn-secondary">Save node layout</button>
-                        <button id="reset-positions" class="btn btn-secondary">Reset node positions</button>
-                        <small class="form-hint">Save Node Layout stores current node positions in the database so the arrangement survives browser resets and nodes that come and go</small>
-                    </div>
-                    <div class="settings-info">
-                        <h3>Current Status</h3>
-                        <p>Nodes: <span id="node-count">0</span></p>
-                        <p>Links: <span id="link-count">0</span></p>
-                        <p>Last Scan: <span id="last-scan">Never</span></p>
-                    </div>
-                </div>
-            </aside>
 
-            <!-- Event log panel -->
-            <aside id="log-panel" class="log-panel hidden">
-                <div class="panel-header">
-                    <h2>Event Log</h2>
-                    <div class="panel-header-buttons">
-                        <button id="clear-log-btn" class="btn btn-secondary btn-small">Clear</button>
-                        <button id="close-log" class="btn-close">&times;</button>
-                    </div>
-                </div>
-                <div class="log-filters">
-                    <input type="text" id="log-node-search" class="form-input" placeholder="Search node/log text...">
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="filter-nodes" checked>
-                        Nodes
-                    </label>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="filter-links" checked>
-                        Links
-                    </label>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="filter-freq" checked>
-                        Frequency
-                    </label>
-                    <label class="checkbox-label" title="Starting node, scans, maintenance and anything else">
-                        <input type="checkbox" id="filter-system" checked>
-                        System
-                    </label>
-                </div>
-                <div id="log-content" class="log-content">
-                    <!-- Event log entries will be populated here -->
-                </div>
-            </aside>
         </main>
 
         <!-- Footer status bar -->

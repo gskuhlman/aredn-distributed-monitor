@@ -137,8 +137,9 @@ function loadNodePositions() {
 // DOM elements
 const networkContainer = document.getElementById('network-container');
 const sidePanel = document.getElementById('side-panel');
-const settingsPanel = document.getElementById('settings-panel');
-const logPanel = document.getElementById('log-panel');
+// Scanning settings and the Event Log are pages (#/settings, #/eventlog).
+const settingsPanel = document.getElementById('settings-view');
+const logPanel = document.getElementById('eventlog-view');
 const panelTitle = document.getElementById('panel-title');
 const panelContent = document.getElementById('panel-content');
 const logContent = document.getElementById('log-content');
@@ -1615,7 +1616,6 @@ async function saveSettings() {
             // Update local poll interval
             pollInterval = newPollInterval;
             alert('Settings saved successfully. A new scan will apply the changes.');
-            settingsPanel.classList.add('hidden');
             // Trigger a new scan to apply the changes
             requestScan();
         } else {
@@ -1643,18 +1643,6 @@ async function saveSelectedScanMode() {
     }
 }
 
-/**
- * Toggle settings panel
- */
-function toggleSettings() {
-    if (settingsPanel.classList.contains('hidden')) {
-        loadSettings();
-        settingsPanel.classList.remove('hidden');
-        sidePanel.classList.add('hidden');
-    } else {
-        settingsPanel.classList.add('hidden');
-    }
-}
 
 /**
  * Event type icons and labels
@@ -1741,19 +1729,6 @@ const EVENT_ICONS = {
     'phone_restored': { icon: '&#128222;', label: 'Phone Answering', class: 'event-success' }
 };
 
-/**
- * Toggle event log panel
- */
-function toggleLog() {
-    if (logPanel.classList.contains('hidden')) {
-        loadEventLog();
-        logPanel.classList.remove('hidden');
-        sidePanel.classList.add('hidden');
-        settingsPanel.classList.add('hidden');
-    } else {
-        logPanel.classList.add('hidden');
-    }
-}
 
 /**
  * Load event log from server
@@ -1866,7 +1841,7 @@ function addEventToLog(event) {
     }
 
     // Re-render if log panel is visible
-    if (logPanel && !logPanel.classList.contains('hidden')) {
+    if (logPanel && logPanel.classList.contains('active')) {
         renderEventLog();
         // Scroll to top to show new event
         if (logContent) {
@@ -1903,11 +1878,9 @@ function initEventListeners() {
     // Scan button
     document.getElementById('scan-btn').addEventListener('click', requestScan);
 
-    // Log button
-    document.getElementById('log-btn').addEventListener('click', toggleLog);
-
-    // Settings button
-    document.getElementById('settings-btn').addEventListener('click', toggleSettings);
+    // Scanning settings and Event Log pages load when opened.
+    R7.onShow('settings', null, loadSettings);
+    R7.onShow('eventlog', null, loadEventLog);
 
     document.getElementById('filter-rf-only').addEventListener('change', () => {
         renderCurrentNetwork({ notifyChanges: false });
@@ -1930,12 +1903,6 @@ function initEventListeners() {
 
     // Close panel buttons
     document.getElementById('close-panel').addEventListener('click', hidePanel);
-    document.getElementById('close-settings').addEventListener('click', () => {
-        settingsPanel.classList.add('hidden');
-    });
-    document.getElementById('close-log').addEventListener('click', () => {
-        logPanel.classList.add('hidden');
-    });
 
     // Save settings button
     document.getElementById('save-settings').addEventListener('click', saveSettings);
