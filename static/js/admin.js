@@ -16,6 +16,9 @@ const Admin = {
         on('admin-logout', async () => { await Auth.logout(); this.loadAuth(); });
         on('db-refresh', () => this.loadDb());
         on('db-backup', () => this.dbAction('backup', 'Backing up…'));
+        on('db-download', () => {
+            document.getElementById('db-status').textContent = 'Copying the database; the download starts in a few seconds (gzip, .db.gz).';
+        });
         on('db-vacuum', () => {
             if (window.confirm('Run VACUUM now? The database is locked while it runs (a minute or more on a large file); '
                 + 'scans and pages wait for it.')) this.dbAction('vacuum', 'VACUUM running…');

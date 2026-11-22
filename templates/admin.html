@@ -41,6 +41,8 @@
                 <div id="db-summary"><p class="loading">Loading...</p></div>
                 <div class="admin-form">
                     <button id="db-backup" class="btn btn-primary">Back up now</button>
+                    <a id="db-download" class="btn btn-secondary" href="/api/admin/database/download" download
+                       title="Admins only: a fresh copy of the live database, gzip-compressed. It holds password hashes and e-mail addresses; keep it private">Download current database</a>
                     <button id="db-vacuum" class="btn btn-secondary" title="Rewrite the file to drop free pages; locks the database while it runs">VACUUM…</button>
                     <span id="db-status" class="form-hint"></span>
                 </div>

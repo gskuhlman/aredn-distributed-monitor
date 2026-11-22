@@ -87,7 +87,7 @@ Click the build number in the header for **What's new**. The header also shows w
 - **Infrastructure team:** members get alerts for events on infrastructure nodes, choosing groups (nodes, links, radio, services, phones, routing, incidents) and a minimum severity.
 - Personal alerts go through the same rules as operator notifications: maintenance windows, open incidents (one alert per incident), suppressions, flap hold and cooldown. E-mail uses the SMTP server set on the Notifications page; ntfy works without it.
 - **Silence and ignore:** admins can silence a service or device (keep checking, no alarm) for 1 h, 6 h, 1 day, 1 week, 1 month or until enabled again, or ignore it (stop checking). A node owner can silence and re-enable their own node's services.
-- **Backups:** nightly database backups (and Back up now) on `/admin`; admins can download them. A backup holds e-mail addresses and password hashes, so keep downloaded copies private.
+- **Backups:** nightly database backups (and Back up now) on `/admin`; admins can download them, or download a fresh gzip-compressed copy of the live database (Download current database). A backup holds e-mail addresses and password hashes, so keep downloaded copies private.
 
 ## Requirements
 

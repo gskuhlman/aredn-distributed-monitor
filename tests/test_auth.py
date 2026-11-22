@@ -96,3 +96,20 @@ def test_reads_are_not_admin_without_login(client):
     auth._failures.clear()
     with client.application.test_request_context('/api/admin/database/backups/x'):
         assert auth.enabled() and not auth.is_admin()
+
+
+def test_database_snapshot_is_a_readable_copy_outside_the_backup_list(mesh):
+    import os
+    import sqlite3
+    import db_care
+    before = db_care.list_backups()
+    snap = db_care.snapshot()
+    try:
+        assert snap['bytes'] > 0 and os.path.basename(snap['path']).startswith('.download-')
+        conn = sqlite3.connect(snap['path'])
+        assert conn.execute('PRAGMA quick_check').fetchone()[0] == 'ok'
+        assert conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='nodes'").fetchone()[0] == 1
+        conn.close()
+        assert db_care.list_backups() == before
+    finally:
+        os.remove(snap['path'])

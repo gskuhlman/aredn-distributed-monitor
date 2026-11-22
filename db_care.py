@@ -186,6 +186,30 @@ def backup(trigger='manual'):
     return _run('backup', work)
 
 
+def snapshot():
+    """A fresh copy of the live database for an admin download (not kept as a
+    backup, so it does not push a nightly copy out of the retention window).
+    Returns the temporary file's path; the caller removes it when done."""
+    def work():
+        d = backup_dir()
+        os.makedirs(d, exist_ok=True)
+        for old in glob.glob(os.path.join(d, '.download-*.tmp')):   # left by a dropped download
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+        path = os.path.join(d, f".download-{datetime.now():%Y%m%d-%H%M%S}.tmp")
+        src = sqlite3.connect(database.get_db_path(), timeout=30)
+        dst = sqlite3.connect(path)
+        try:
+            src.backup(dst, pages=2048, sleep=0.05)
+        finally:
+            dst.close()
+            src.close()
+        return {'path': path, 'bytes': _size(path)}
+    return _run('snapshot', work)
+
+
 def vacuum(scan_running=False):
     if scan_running:
         raise RuntimeError('a scan is running; try again when it finishes')

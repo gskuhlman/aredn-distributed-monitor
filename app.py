@@ -1222,6 +1222,45 @@ def api_admin_database_backup_download(name):
                                mimetype='application/vnd.sqlite3', max_age=0)
 
 
+@app.route('/api/admin/database/download')
+def api_admin_database_download():
+    """Admin: download a fresh snapshot of the live database, gzip-compressed
+    on the fly. Same privacy as a backup download (password hashes, e-mails)."""
+    if auth.enabled() and not auth.is_admin():
+        return jsonify({'error': 'Downloading the database needs an admin', 'admin_required': True}), 403
+    from eventlet import tpool
+    import zlib
+    try:
+        snap = tpool.execute(db_care.snapshot)      # the copy runs off the event loop
+    except RuntimeError as exc:
+        return _json_error(exc, 409)
+    path = snap['path']
+    fh = open(path, 'rb')
+    os.remove(path)                                 # the open handle keeps it readable
+    who = auth.current_callsign() or 'admin'
+    database.log_event('database_download', None,
+                       f"Live database ({snap['bytes']} bytes) downloaded by {who.upper()}", 'info')
+
+    def stream():
+        z = zlib.compressobj(6, zlib.DEFLATED, 31)  # 31 = gzip container
+        try:
+            while True:
+                chunk = fh.read(1 << 20)
+                if not chunk:
+                    break
+                out = z.compress(chunk)
+                if out:
+                    yield out
+                eventlet.sleep(0)
+            yield z.flush()
+        finally:
+            fh.close()
+
+    name = f"aredn_monitor-{datetime.now():%Y%m%d-%H%M%S}.db.gz"
+    return Response(stream(), mimetype='application/gzip', headers={
+        'Content-Disposition': f'attachment; filename="{name}"', 'Cache-Control': 'no-store'})
+
+
 @app.route('/api/admin/database/vacuum', methods=['POST'])
 def api_admin_database_vacuum():
     try:
