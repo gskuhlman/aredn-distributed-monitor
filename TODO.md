@@ -6,6 +6,22 @@ legacy-tunnel nodes that can't be reached, and overnight starting-node outages.
 
 Recommended order: 2, 1, 3, 8, 7, 21.
 
+## Where we left off (2026-11-22)
+
+Last done: #122 (database download), before that #119 Diagnostics page, #120 firmware planner,
+#121 smaller ones. Deployed and pushed; 242 tests pass.
+
+Loose ends to pick up:
+- [ ] Try Admin > Download current database once while logged in as admin (gunzip, open in SQLite).
+- [ ] The radio work section below still says "Diagnostics → Maintenance"; check where maintenance
+      windows live now and fix the wording.
+- [ ] E-mail From address is aredn-monitor@eiedn-app1.local.mesh; change it if a real domain is wanted.
+- [ ] Set user passwords on /account (the user does this).
+- [ ] Monthly report: October 2026 is partial (data from about mid-month); November fills in daily.
+
+Open items, by group: service checks #95, #96, #97, #99; features #59, #61, #90, #91, #49;
+need others or field work #47, #75, #84, #93; plus the pending radio work at the bottom.
+
 ## Top picks
 
 - [x] 1. **Change log + before/after.** Record channel/power/antenna changes (from
@@ -441,6 +457,10 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       (node uptime, RF link SNR, service availability; Reports > Long-term). What's new: click the
       build number in the header (from these done items; new ones marked). The audit log was
       already there (#50, Admin page).
+- [x] 122. **Download the live database.** Admin page > Database > Download current database: a
+      fresh snapshot (not kept as a backup, so the nightly copies stay), streamed gzip-compressed as
+      aredn_monitor-<time>.db.gz, admin login required, each download logged. *Not yet tried with a
+      real admin download (1 GB database); click it once to confirm.*
 
 ## Pending radio work (outside the app)
 
