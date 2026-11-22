@@ -1,7 +1,8 @@
 /**
  * Status page "needs attention" tiles: one line of counts from the checks that
  * already run (starting node, Mesh Health, Link Watch, Route Watch, radio
- * alarms over SSH / Prometheus, services, phones, new nodes, maintenance).
+ * alarms over SSH / Prometheus, out-of-band radios, services, phones, new nodes,
+ * maintenance).
  * Each tile opens the section or page with the details. Read-only; reloads
  * when the Status page is opened and every two minutes while it is shown.
  */
@@ -46,7 +47,7 @@ const StatusTiles = {
         this.loading = true;
         try {
             const hours = (typeof GlobalFilter !== 'undefined') ? GlobalFilter.hours() : 24;
-            const [collector, oneWay, noise, routes, ssh, prom, services, phones, welcome, maint] = await Promise.all([
+            const [collector, oneWay, noise, routes, ssh, prom, services, phones, welcome, maint, band] = await Promise.all([
                 this.json('/api/collector/health?hours=1'),
                 this.json(`/api/reports/one-way?hours=${hours}`),
                 this.json('/api/reports/noise?hours=72&days=7'),
@@ -57,8 +58,9 @@ const StatusTiles = {
                 this.json(`/api/voip/phones?hours=${hours}`),
                 this.json('/api/welcome'),
                 this.json('/api/maintenance/active'),
+                this.json('/api/band-check'),
             ]);
-            this.render({ collector, oneWay, noise, routes, ssh, prom, services, phones, welcome, maint });
+            this.render({ collector, oneWay, noise, routes, ssh, prom, services, phones, welcome, maint, band });
         } finally {
             this.loading = false;
         }
@@ -101,6 +103,11 @@ const StatusTiles = {
             ? (d.ssh?.alarms || []).filter(a => a.active).length + (d.prom?.alarms || []).length : null;
         add('Radio alarms', count(radio), level(radio), 'section:Mesh Health Check',
             'Active SSH radio and Prometheus resource alarms (listed in Mesh Health)');
+
+        const band = d.band ? d.band.count || 0 : null;
+        add('Out of band', count(band), level(band), 'spectrum',
+            d.band && band ? `Past a ham band edge: ${(d.band.radios || []).map(r => r.name).join(', ')} (also a Mesh Health warning)`
+                : 'Radios whose channel runs past a ham band edge (Spectrum page)');
 
         const services = d.services ? d.services.counts?.alarm || 0 : null;
         add('Services down', count(services), level(services), 'section:Service Checks', 'Service Checks');

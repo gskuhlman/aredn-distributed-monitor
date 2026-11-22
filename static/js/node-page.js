@@ -232,6 +232,8 @@ const NodePage = {
                 <tr><td>Description:</td><td>${this.escapeHtml(node.description || 'N/A')}</td></tr>
                 <tr><td>RF Frequency:</td><td>${RfChannel.frequencyText(node.rf_span, node.rf_frequency)}</td></tr>
                 <tr><td>RF Channel:</td><td>${RfChannel.channelText(node.rf_span, node.rf_channel)}</td></tr>
+                ${node.rf_span?.out_of_band ? `<tr><td>Band edge:</td><td><span class="cm-warn">Outside the ${this.escapeHtml(node.rf_span.out_of_band.band)} ham band (warning)</span><br>
+                    ${this.escapeHtml(node.rf_span.out_of_band.text)}<br><small>${this.escapeHtml(node.rf_span.part15_note || '')}</small></td></tr>` : ''}
                 <tr><td>Radio Mode / SSID:</td><td>${this.escapeHtml([node.rf_status === 'off' ? 'radio off' : node.rf_mode, node.rf_ssid].filter(Boolean).join(' / ') || 'N/A')}</td></tr>
                 <tr><td>Antenna:</td><td>${this.escapeHtml([node.antenna_desc,
                     node.antenna_azimuth != null ? `azimuth ${node.antenna_azimuth}°` : null,

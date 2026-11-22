@@ -16,6 +16,7 @@ import math
 import re
 from datetime import datetime, timedelta
 
+import band_check
 import database
 import infra_audit as ia
 import link_diagnostics as ld
@@ -184,7 +185,10 @@ def _apply_span(r):
     r['low'], r['high'] = f - width / 2, f + width / 2
     r['band'] = band_of(f)
     r['low_channel'], r['high_channel'] = ia.freq_to_channel(r['low']), ia.freq_to_channel(r['high'])
-    r['outside_ham'] = r['band'] == '5-ham' and (r['low'] < HAM_5GHZ[0] or r['high'] > HAM_5GHZ[1])
+    # Judged on the channel's real edges (a 40 MHz channel sits above its
+    # listed frequency on AREDN), the same check as the Spectrum page note.
+    r['outside_ham'] = r['band'] == '5-ham' and band_check.check_span(
+        *band_check.true_span(f, r.get('chanbw')), f) is not None
 
 
 def _transmitting(r):

@@ -28,6 +28,7 @@ import logging
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
 
+import band_check
 import config
 import ghost_trackers
 import prom_source
@@ -88,6 +89,7 @@ SPOF_WARNING_NODES = 3     # cut-off nodes for a single point of failure warning
 SEVERITY_ORDER = {'critical': 0, 'warning': 1, 'info': 2}
 
 CATEGORY_LABELS = {
+    'band_edge': 'Outside the ham band',
     'near_far': 'Near-far / overpowering radio',
     'snr_imbalance': 'SNR imbalance',
     'rate_imbalance': 'TX/RX imbalance',
@@ -820,8 +822,10 @@ def _check_channels(f, scope, weak_peer):
         if r['name'] not in scope or r.get('low') is None or not r['recent'] \
                 or r.get('rf_status') not in (None, 'on'):
             continue
-        if min(r['high'], tdwr['high']) > max(r['low'], tdwr['low']):
-            in_tdwr.append(r)
+        lo, hi = band_check.true_span(r['frequency'], r.get('chanbw'))
+        if min(hi, tdwr['high']) > max(lo, tdwr['low']):
+            if band_check.check_span(lo, hi, r['frequency']) is None:
+                in_tdwr.append(r)  # below 5650 is reported by _check_band_edges
         elif r['name'] in weak_peer and min(r['high'], heavy['high']) > max(r['low'], heavy['low']):
             in_heavy.append(r)
     for rng, group, base in ((tdwr, in_tdwr, 'warning'), (heavy, in_heavy, 'info')):
@@ -842,6 +846,21 @@ def _check_channels(f, scope, weak_peer):
                'Prefer channels away from UNII-3 WiFi (5735–5835 MHz) where noise is high.'),
               {'radios': [r['name'] for r in group],
                'diagnose': [[n, weak_peer[n]] for n in hurt]})
+
+
+def _check_band_edges(f, scope):
+    """One warning per transmitting radio whose channel runs past the edge of
+    its amateur band (band_check.py): outside it AREDN has no Part 97
+    privileges and isn't a certified Part 15 device."""
+    for r in band_check.out_of_band(names=scope):
+        f.add('warning', 'band_edge',
+              f"{r['name']} transmits outside the {r['band']} ham band",
+              [r['name']],
+              r['text'] + ' ' + band_check.PART15_NOTE,
+              f"Move or narrow the channel so all of it fits in {r['band_low']:g}–{r['band_high']:g} MHz "
+              f"(change both ends of every RF link on it together).",
+              {'low': r['low'], 'high': r['high'], 'frequency': r['frequency'], 'chanbw': r['chanbw'],
+               'below_mhz': r['below_mhz'], 'above_mhz': r['above_mhz']})
 
 
 def _articulation_impact(seed, adjacency, scope, polled):
@@ -1166,6 +1185,10 @@ def run_health_check(hours=24, node_filter='all'):
         _check_channels(f, scope, weak_peer)
     except Exception as exc:  # never lose the whole report to this check
         logger.warning("Mesh health channel check failed: %s", exc)
+    try:
+        _check_band_edges(f, scope)
+    except Exception as exc:
+        logger.warning("Mesh health band-edge check failed: %s", exc)
 
     findings = sorted(f.items, key=lambda x: (SEVERITY_ORDER.get(x['severity'], 9), x['category'], x['subject']))
     total_unfiltered = len(findings)

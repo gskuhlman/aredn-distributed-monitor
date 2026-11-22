@@ -81,6 +81,7 @@ const Spectrum = {
             this.render();
             this.fillTimes(data);
             this.renderReminders();
+            this.renderBandNote();
             const wi = data.what_if ? ` · what-if: ${Object.keys(data.what_if.applied || {}).length} radio(s)` : '';
             const asOf = data.as_of ? ` · as of ${data.as_of.slice(0, 16)} (${Object.keys(data.history_channels || {}).length} radio(s) on another channel then)` : '';
             if (status) status.textContent = `${data.rows.length} location(s) · ${data.generated_at}${wi}${asOf}`;
@@ -99,6 +100,30 @@ const Spectrum = {
             `<option value="${this.esc(t)}">${this.esc(t.slice(0, 16))} (scan)</option>`).join('');
         if (keep && !times.includes(keep)) sel.add(new Option(keep.slice(0, 16), keep));
         sel.value = keep;
+    },
+
+    // Ham band edges: what is legal where, and radios past an edge (band_check.py).
+    renderBandNote() {
+        const box = document.getElementById('sp-band-note');
+        const be = this.data?.band_edges;
+        if (!box) return;
+        if (!be) { box.innerHTML = ''; return; }
+        const five = (be.allocations || []).find(a => a.band === '5 cm') || {};
+        const list = (be.radios || []).map(r =>
+            `<li><a href="/nodes/${encodeURIComponent(r.name)}">${this.esc(r.name)}</a>${r.site ? ` <span class="form-hint">(${this.esc(r.site)})</span>` : ''}:
+                ${this.esc(r.text)}${r.width_assumed ? ' <span class="form-hint">(width unknown, 20 MHz assumed)</span>' : ''}</li>`).join('');
+        box.innerHTML = `<h4>Band edges: where AREDN may transmit</h4>
+            <p>AREDN radios run under FCC <strong>Part 97</strong> (amateur), and only inside an amateur band:
+                the 5 cm band is <strong>${this.esc(five.low)}–${this.esc(five.high)} MHz</strong>. Every MHz of the channel must fit:
+                a radio's channel covers its centre ± half its width, so 5920 MHz at 20 MHz wide runs to 5930.</p>
+            <ul class="form-hint">
+                <li>Below ${this.esc(five.low)} MHz: ${this.esc(five.below)}.</li>
+                <li>Above ${this.esc(five.high)} MHz: ${this.esc(five.above)}.</li>
+            </ul>
+            <p class="form-hint">${this.esc(be.note)}</p>
+            ${be.count
+                ? `<p class="cm-warn"><strong>${be.count} radio(s) transmit past a ham band edge</strong> (counted as a Mesh Health warning):</p><ul>${list}</ul>`
+                : '<p class="form-hint">No radio transmits past a ham band edge.</p>'}`;
     },
 
     // Scan reminders (TODO #71) with "queue for tonight".

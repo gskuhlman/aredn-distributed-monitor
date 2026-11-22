@@ -50,6 +50,7 @@ import change_log
 import notes
 import channel_map
 import spectrum_view
+import band_check
 import channel_planner
 import link_watch
 import route_watch
@@ -1855,6 +1856,15 @@ def api_spectrum():
         scope='all' if body.get('scope') == 'all' else 'infrastructure', band=(low, high),
         overrides=(body.get('overrides') or None) if request.method == 'POST' else None,
         include_inactive=inactive in (True, '1', 'true'), at=at))
+
+
+@app.route('/api/band-check')
+def api_band_check():
+    """Radios whose channel runs past an amateur band edge (band_check.py):
+    `radios` worst first, `count`, `allocations`, `note` (Part 97 vs Part 15).
+    ?include_inactive=1 adds radios not seen for over 7 days."""
+    return jsonify(band_check.summary(
+        include_inactive=request.args.get('include_inactive') in ('1', 'true')))
 
 
 @app.route('/api/wifi-survey/tonight', methods=['GET', 'POST', 'DELETE'])

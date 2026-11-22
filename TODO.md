@@ -461,6 +461,13 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       fresh snapshot (not kept as a backup, so the nightly copies stay), streamed gzip-compressed as
       aredn_monitor-<time>.db.gz, admin login required, each download logged. *Not yet tried with a
       real admin download (1 GB database); click it once to confirm.*
+- [x] 123. **Out-of-band check.** A radio whose channel runs past a ham band edge (5 cm =
+      5650–5925 MHz; also 33, 13 and 9 cm) is a Mesh Health warning, a Status tile ("Out of band"),
+      a "Band edge" row on the node page and a note on the Spectrum page. The note explains that
+      AREDN may only transmit inside the ham band (Part 97), and what lies past each edge: U-NII-2C
+      WiFi and TDWR below 5650, 6 GHz WiFi 6E/7 and licensed fixed links above 5925 (Part 15 needs
+      certified gear; AREDN isn't). Edges use the radio's measured centre, so a 40 MHz channel is no
+      longer drawn 10 MHz low: COL–MMC on 5660/40 really is 5650–5690, not below the band.
 
 ## Pending radio work (outside the app)
 

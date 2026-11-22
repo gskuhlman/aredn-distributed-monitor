@@ -23,6 +23,7 @@ from datetime import datetime, timedelta
 
 import requests
 
+import band_check
 import config
 import database
 import gateway
@@ -104,11 +105,15 @@ def rf_span_info(node):
     if not f:
         return None
     bw = _num(node.get('rf_chanbw'))
-    lo, hi = _span({'frequency': f, 'chanbw': bw})
+    # Real edges: the measured centre (SSH) or AREDN's 40 MHz layout, not
+    # simply the listed frequency +/- half the width (band_check.true_span).
+    lo, hi = band_check.true_span(f, bw, band_check.center_of(node.get('name'), f))
+    oob = band_check.check_span(lo, hi, f) if node.get('rf_status') in (None, 'on') else None
     return {'frequency': f, 'chanbw': bw, 'width_assumed': not bw, 'low': lo, 'high': hi,
             'channel': node.get('rf_channel') or freq_to_channel(f),
             'low_channel': freq_to_channel(lo), 'high_channel': freq_to_channel(hi),
-            'rf_status': node.get('rf_status')}
+            'rf_status': node.get('rf_status'), 'out_of_band': oob,
+            'part15_note': band_check.PART15_NOTE if oob else None}
 
 
 def annotate_link_rf(node_name, links, node=None):

@@ -34,6 +34,7 @@ would pause; they can be queued for tonight's survey run
 import re
 from datetime import datetime
 
+import band_check
 import channel_map
 import channel_planner
 import config
@@ -353,9 +354,18 @@ def build(scope='infrastructure', band=None, overrides=None, include_inactive=Fa
         'reminders': [] if at else reminders(rows, linked, surveys_all, queue,
                                              modes={n: r.get('mode') for n, r in radios.items()}),
         'scan_times': _scan_times(rows),
+        'band_edges': _band_edges(include_inactive),
         'survey': {'enabled': config.WIFI_SURVEY_ENABLED, 'hour': config.WIFI_SURVEY_HOUR,
                    'queued': sorted(queue), 'reminder_days': config.SCAN_REMINDER_DAYS},
     }
+
+
+def _band_edges(include_inactive):
+    """The Part 97 / Part 15 note and today's radios past a ham band edge."""
+    try:
+        return band_check.summary(include_inactive=include_inactive)
+    except Exception:
+        return None
 
 
 def _scan_times(rows):
