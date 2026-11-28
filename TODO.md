@@ -476,6 +476,15 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 - [x] 125. **Scanning settings and Event Log are pages.** The header Settings and Event Log
       buttons (slide-out panels) are gone: Scanning settings is a page under Admin (`#/settings`)
       and Event Log a page under Nodes & links (`#/eventlog`), opened from the menu like the others.
+- [x] 126. **Finding times, Links by site and pair, MAC-only neighbours identified.** Mesh Health
+      findings show "since HH:MM (duration)" from `finding_times.py` (first/last seen per category +
+      nodes, kept by a 15-minute background run; a 60-minute gap starts a new occurrence). The Links
+      page groups by infrastructure site (a link between two sites under both) with "At large" last,
+      and nests both directions of a link under one pair row ("Group by site and pair" box).
+      `mac_identity.py` gathers what is known about `mac-…` names: the radios that hear them (shown
+      as `[radio]` on Nodes, Links and Mesh Health), the name the same MAC had before ("probably"),
+      LQM user blocks, WiFi survey BSSID, last station dump and same-prefix models; the node page
+      has a "Who is this?" section. Tunnel "MACs" only trust a name the same radio reported.
 
 ## Pending radio work (outside the app)
 

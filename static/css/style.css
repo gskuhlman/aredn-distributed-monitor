@@ -3080,3 +3080,20 @@ tr.site-down td { opacity: 0.65; }
 .wn-body ul { margin: 0; padding-left: 18px; }
 .wn-body li { margin-bottom: 6px; line-height: 1.35; }
 .wn-new { background: #e67e22; color: #fff; border-radius: 3px; padding: 0 4px; font-size: 0.75rem; }
+
+/* MAC-only placeholder hint: [radios that hear it] probably <name> (mac_identity.py) */
+.mac-hint { color: #6b7280; font-weight: 400; font-size: 0.8em; }
+.mac-hint a { color: inherit; text-decoration: underline dotted; }
+.node-identity-title { margin: 16px 0 6px; font-size: 1rem; }
+.node-identity-hints { margin: 0 0 10px 18px; padding: 0; line-height: 1.45; }
+.mh-time { margin-left: auto; color: #57606a; font-size: 0.8rem; white-space: nowrap; }
+
+/* Links page: site groups and link pairs (rf-stats.js groupedRows) */
+.rf-overview-table tr.rf-group-row td { background: #eef3f8; font-weight: 600; cursor: pointer; padding: 8px 12px; }
+.rf-overview-table tr.rf-group-row.collapsed .rf-group-caret { display: inline-block; transform: rotate(-90deg); }
+.rf-overview-table .rf-group-count { color: #57606a; font-weight: 400; margin-left: 8px; }
+.rf-overview-table tr.rf-pair-row td { background: #fafbfc; padding: 6px 12px 4px 24px; border-bottom: none; }
+.rf-overview-table tr.rf-dir-row td:first-child { padding-left: 40px; }
+.rf-overview-table tr.rf-pair-single td:first-child { padding-left: 24px; }
+.rf-overview-table .rf-dir { color: #333; }
+.rf-overview-table .rf-link-status { color: #b54708; font-size: 0.75rem; margin-left: 6px; text-transform: uppercase; }

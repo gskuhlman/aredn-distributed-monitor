@@ -22,6 +22,15 @@ const R7 = {
         return data;
     },
 
+    /** After a mac-... placeholder name: " [radio, radio] probably <name>" (mac_identity.py). */
+    macHint(peers, probably, skip = []) {
+        const list = (peers || []).filter(p => !skip.includes(p));
+        const parts = [];
+        if (list.length) parts.push(`[${list.map(p => this.esc(p)).join(', ')}]`);
+        if (probably) parts.push(`probably <a href="/nodes/${encodeURIComponent(probably)}">${this.esc(probably)}</a>`);
+        return parts.length ? ` <small class="mac-hint" title="MAC-only neighbour: [radios that hear it], and the name this MAC had before">${parts.join(' ')}</small>` : '';
+    },
+
     hours(fallback = 24) {
         return (typeof GlobalFilter !== 'undefined' && GlobalFilter.state) ? GlobalFilter.hours() : fallback;
     },

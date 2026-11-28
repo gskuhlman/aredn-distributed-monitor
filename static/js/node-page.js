@@ -260,11 +260,40 @@ const NodePage = {
                     <tr><td>Useful check:</td><td>Inspect the reporter's LQM tracker entry for routable and canonical_ip</td></tr>
                 </table>
             ` : ''}
+            ${this.renderIdentity(this.data.identity)}
         `;
         const cause = UnreachableCause.render(this.data.unreachable_cause, this.escapeHtml.bind(this));
         if (cause) document.getElementById('node-summary').insertAdjacentHTML('afterbegin', cause);
         const aim = typeof AimCheck !== 'undefined' ? AimCheck.nodeBlock(this.data.aim, this.escapeHtml.bind(this)) : '';
         if (aim) document.getElementById('node-summary').insertAdjacentHTML('beforeend', aim);
+    },
+
+    /** Who a MAC-only neighbour probably is (mac_identity.identify). */
+    renderIdentity(id) {
+        if (!id) return '';
+        const e = v => this.escapeHtml(v ?? '');
+        const link = n => `<a href="/nodes/${encodeURIComponent(n)}">${e(n)}</a>`;
+        const rows = [];
+        rows.push(`<tr><td>MAC:</td><td><code>${e(id.mac)}</code>${id.locally_administered ? ' (locally administered)' : ''}</td></tr>`);
+        if (id.ipv6ll) rows.push(`<tr><td>IPv6 link-local:</td><td><code>${e(id.ipv6ll)}</code></td></tr>`);
+        rows.push(`<tr><td>Heard by:</td><td>${(id.peers || []).map(link).join(', ') || 'none now'}</td></tr>`);
+        if (id.probably) rows.push(`<tr><td>Probably:</td><td><strong>${link(id.probably)}</strong></td></tr>`);
+        if ((id.blocked_by || []).length) rows.push(`<tr><td>Blocked by:</td><td>${id.blocked_by.map(link).join(', ')} (LQM user block)</td></tr>`);
+        const prev = (id.previous_names || []).map(p => `<tr><td>${link(p.name)}</td><td>${link(p.reporter)}</td><td>${e(p.source)}</td>
+            <td>${e(p.mac)}</td><td>${e(p.last_seen)}</td></tr>`).join('');
+        const seen = (id.seen_by || []).map(s => `<tr><td>${link(s.peer)}</td><td>${e(s.link_type)}${s.device ? ' · ' + e(s.device) : ''}</td>
+            <td>${e(s.status)}</td><td>${s.lq ?? '—'}</td><td>${s.routable === false ? 'no' : s.routable ? 'yes' : '—'}${s.user_blocks ? ' · blocked' : ''}</td>
+            <td>${e(s.first_seen)}</td><td>${e(s.last_seen)}</td></tr>`).join('');
+        const station = (id.station || []).map(s => `<tr><td>${link(s.node_name)}</td><td>${s.signal ?? '—'} dBm${s.chains ? ' ' + e(s.chains) : ''}</td>
+            <td>${s.tx_rate ?? '—'} / ${s.rx_rate ?? '—'} Mbps${s.tx_width ? ' · ' + e(s.tx_width) + ' MHz' : ''}</td>
+            <td>${s.connected_s != null ? Math.round(s.connected_s / 60) + ' min' : '—'}</td><td>${e(s.timestamp)}</td></tr>`).join('');
+        return `
+            <h3 class="node-identity-title">Who is this?</h3>
+            <ul class="node-identity-hints">${(id.hints || []).map(h => `<li>${e(h)}</li>`).join('')}</ul>
+            <table class="info-table">${rows.join('')}</table>
+            ${seen ? `<h4>Radios that list it</h4><table class="info-table diag-table"><thead><tr><th>Radio</th><th>Type</th><th>Status</th><th>LQ</th><th>Routable</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>${seen}</tbody></table>` : ''}
+            ${prev ? `<h4>Names this MAC had</h4><table class="info-table diag-table"><thead><tr><th>Name</th><th>Reported by</th><th>From</th><th>MAC</th><th>Last seen</th></tr></thead><tbody>${prev}</tbody></table>` : ''}
+            ${station ? `<h4>Last station dump</h4><table class="info-table diag-table"><thead><tr><th>Radio</th><th>Signal</th><th>TX / RX rate</th><th>Connected</th><th>At</th></tr></thead><tbody>${station}</tbody></table>` : ''}`;
     },
 
     renderNodeHealth() {

@@ -157,8 +157,10 @@ const DiagnosticsModule = {
             return;
         }
         container.innerHTML = findings.map(f => {
+            const labels = h.node_labels || {};
             const nodeLinks = (f.nodes || []).slice(0, 8).map(n =>
-                `<a href="/nodes/${encodeURIComponent(n)}">${this.esc(n)}</a>`).join(' ');
+                `<a href="/nodes/${encodeURIComponent(n)}">${this.esc(n)}</a>${labels[n] && typeof R7 !== 'undefined'
+                    ? R7.macHint(labels[n].peers, labels[n].probably, f.nodes) : ''}`).join(' ');
             // Pairs to open in the RF Stats diagnosis: the finding's own (channel
             // conflicts name the struggling link), else a two-node link finding.
             const pairs = f.evidence?.diagnose
@@ -170,6 +172,7 @@ const DiagnosticsModule = {
                     <span class="mh-sev mh-sev-${this.esc(f.severity)}">${this.esc(f.severity)}</span>
                     <span class="mh-cat">${this.esc(f.category_label)}</span>
                     <span class="mh-title">${this.esc(f.title)}</span>
+                    ${this.findingTime(f, h.generated_at)}
                 </summary>
                 <div class="mh-body">
                     <p>${this.esc(f.detail)}</p>
@@ -186,6 +189,23 @@ const DiagnosticsModule = {
             document.querySelector('.tab-btn[data-tab="rf-stats"]')?.click();
             setTimeout(() => { if (typeof RFStats !== 'undefined') RFStats.selectLink(btn.dataset.a, btn.dataset.b); }, 300);
         }));
+    },
+
+    /** "since 07:15 (2h 10m)" from finding_times.py; date too when not today. */
+    findingTime(f, generatedAt) {
+        if (!f.first_seen) return '';
+        const parse = t => new Date(String(t).replace(' ', 'T'));
+        const first = parse(f.first_seen);
+        const now = generatedAt ? parse(generatedAt) : new Date();
+        if (Number.isNaN(first.getTime())) return '';
+        const mins = Math.max(0, Math.round((now - first) / 60000));
+        const dur = mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.floor(mins / 60)}h ${mins % 60}m`
+            : `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h`;
+        const sameDay = first.toDateString() === now.toDateString();
+        const when = (sameDay ? '' : f.first_seen.slice(5, 10) + ' ') + f.first_seen.slice(11, 16);
+        const stale = f.last_seen && generatedAt && f.last_seen < generatedAt.slice(0, 16)
+            ? ` · last seen ${this.esc(f.last_seen.slice(5, 16))}` : '';
+        return `<span class="mh-time" title="First seen ${this.esc(f.first_seen)}, last seen ${this.esc(f.last_seen || '')}">since ${this.esc(when)} (${dur})${stale}</span>`;
     },
 
     // ---- selected-node sets (same logic as the Nodes page) ----

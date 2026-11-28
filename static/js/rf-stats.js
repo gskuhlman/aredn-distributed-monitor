@@ -255,6 +255,14 @@ const RFStats = {
         if (sortSelect) {
             sortSelect.addEventListener('change', () => this.filterLinks());
         }
+        const groupBox = document.getElementById('rf-group-site');
+        if (groupBox) {
+            try { if (localStorage.getItem('rf-group-site') === '0') groupBox.checked = false; } catch (e) { /* no storage */ }
+            groupBox.addEventListener('change', () => {
+                try { localStorage.setItem('rf-group-site', groupBox.checked ? '1' : '0'); } catch (e) { /* no storage */ }
+                this.filterLinks();
+            });
+        }
     },
 
     /**
@@ -345,8 +353,10 @@ const RFStats = {
         this.filteredLinks = (this.rfLinks || []).filter(link => {
             const source = (link.source_node || '').toLowerCase();
             const target = (link.target_node || '').toLowerCase();
+            const extra = [link.source_probably, link.target_probably, link.source_site_name, link.target_site_name,
+                ...(link.source_mac_peers || []), ...(link.target_mac_peers || [])].join(' ').toLowerCase();
             const matchesSearch = !search ||
-                source.includes(search) || target.includes(search);
+                source.includes(search) || target.includes(search) || extra.includes(search);
 
             let matchesStatus = true;
             if (status === 'selected') {
@@ -409,49 +419,120 @@ const RFStats = {
             tbody.innerHTML = '<tr><td colspan="7">No RF links found</td></tr>';
             return;
         }
+        const grouped = document.getElementById('rf-group-site')?.checked !== false;
+        tbody.innerHTML = grouped ? this.groupedRows(links)
+            : links.map(link => this.linkRow(link, this.pairLabel(link, '&harr;'))).join('');
+        tbody.querySelectorAll('tr.rf-group-row').forEach(row => row.addEventListener('click', () => {
+            const g = row.dataset.group;
+            const open = row.classList.toggle('collapsed');
+            tbody.querySelectorAll(`tr[data-in-group="${CSS.escape(g)}"]`).forEach(r => { r.hidden = open; });
+            this.collapsedGroups = this.collapsedGroups || new Set();
+            open ? this.collapsedGroups.add(g) : this.collapsedGroups.delete(g);
+        }));
+    },
 
-        let html = '';
+    /** "a ↔ b" with MAC-only hints ([radios that hear it] probably name). */
+    pairLabel(link, arrow) {
+        const end = (side, other) => `<strong>${R7.esc(link[side + '_node'])}</strong>${(link[side + '_mac_peers'] || link[side + '_probably'])
+            ? R7.macHint(link[side + '_mac_peers'], link[side + '_probably'], [link[other + '_node']]) : ''}`;
+        return `${end('source', 'target')} ${arrow} ${end('target', 'source')}`;
+    },
+
+    /**
+     * Links grouped by site (either end at an infrastructure site; a link
+     * between two sites is listed under both), then "At large". Inside a group
+     * the two directions of a pair sit under one pair row. Pairs keep the
+     * order of the chosen sort.
+     */
+    groupedRows(links) {
+        const pairs = new Map();
         for (const link of links) {
-            const qualityClass = this.getQualityClass(link.quality);
-            const pingDisplay = link.ping_avg != null
-                ? `${link.ping_avg.toFixed(1)} ms`
-                : '--';
-            const pingTime = link.last_ping_time
-                ? this.formatRelTime(link.last_ping_time)
-                : '';
-            const throughputDisplay = (link.throughput_tx !== null && link.throughput_tx !== undefined)
-                ? `${this.formatThroughput(link.throughput_tx)} / ${this.formatThroughput(link.throughput_rx)}`
-                : '--';
-            const throughputTime = link.last_throughput_time
-                ? this.formatRelTime(link.last_throughput_time)
-                : '';
+            const key = [link.source_node, link.target_node].sort().join('\u0000');
+            if (!pairs.has(key)) pairs.set(key, { names: [link.source_node, link.target_node].sort(), links: [], sites: new Map() });
+            const p = pairs.get(key);
+            p.links.push(link);
+            for (const side of ['source', 'target']) {
+                if (link[side + '_site']) p.sites.set(link[side + '_site'], link[side + '_site_name'] || link[side + '_site']);
+            }
+        }
+        const groups = new Map();
+        for (const p of pairs.values()) {
+            const sites = p.sites.size ? [...p.sites.entries()] : [['', 'At large']];
+            for (const [code, name] of sites) {
+                if (!groups.has(code)) groups.set(code, { code, name, pairs: [] });
+                groups.get(code).pairs.push(p);
+            }
+        }
+        const order = [...groups.values()].sort((a, b) => (a.code === '') - (b.code === '') || a.name.localeCompare(b.name));
+        const collapsed = this.collapsedGroups || new Set();
+        let html = '';
+        for (const g of order) {
+            const gid = g.code || 'at-large';
+            const hide = collapsed.has(gid) ? ' hidden' : '';
+            const nLinks = g.pairs.reduce((n, p) => n + p.links.length, 0);
+            const bad = g.pairs.filter(p => p.links.some(l => l.status && l.status !== 'good')).length;
+            html += `<tr class="rf-group-row${collapsed.has(gid) ? ' collapsed' : ''}" data-group="${R7.esc(gid)}">
+                <td colspan="7"><span class="rf-group-caret">▾</span> ${R7.esc(g.name)}${g.code ? ` <small>(${R7.esc(g.code)})</small>` : ''}
+                <small class="rf-group-count">${g.pairs.length} pair${g.pairs.length === 1 ? '' : 's'} · ${nLinks} direction${nLinks === 1 ? '' : 's'}${bad ? ` · ${bad} with a dropped direction` : ''}</small>
+                ${g.code ? '' : '<small class="rf-group-count">neither end at an infrastructure site</small>'}</td></tr>`;
+            for (const p of g.pairs) {
+                const others = [...p.sites.keys()].filter(c => c && c !== g.code);
+                const also = others.length ? ` <small class="rf-group-count">also under ${others.map(c => R7.esc(c)).join(', ')}</small>` : '';
+                if (p.links.length === 1) {
+                    const l = p.links[0];
+                    html += this.linkRow(l, `${this.pairLabel(l, '&rarr;')} <small class="rf-group-count">one direction only</small>${also}`, gid, hide, 'rf-pair-single');
+                    continue;
+                }
+                const [a, b] = p.names;
+                const first = p.links[0];
+                html += `<tr class="rf-pair-row" data-in-group="${R7.esc(gid)}"${hide}>
+                    <td colspan="7">${this.pairLabel({ ...first, source_node: a, target_node: b,
+                        source_mac_peers: first.source_node === a ? first.source_mac_peers : first.target_mac_peers,
+                        source_probably: first.source_node === a ? first.source_probably : first.target_probably,
+                        target_mac_peers: first.source_node === a ? first.target_mac_peers : first.source_mac_peers,
+                        target_probably: first.source_node === a ? first.target_probably : first.source_probably }, '&harr;')}${also}</td></tr>`;
+                for (const l of p.links) {
+                    html += this.linkRow(l, `<span class="rf-dir">${R7.esc(l.source_node)} &rarr; ${R7.esc(l.target_node)}</span>`, gid, hide, 'rf-dir-row');
+                }
+            }
+        }
+        return html;
+    },
 
-            html += `
-                <tr class="rf-link-row"
-                    data-source="${link.source_node}"
-                    data-target="${link.target_node}"
-                    onclick="RFStats.selectLink('${link.source_node}', '${link.target_node}')">
-                    <td><strong>${link.source_node}</strong> &harr; <strong>${link.target_node}</strong></td>
+    /** One direction of a link (the source's view of the target). */
+    linkRow(link, label, group = '', hide = '', cls = '') {
+        const qualityClass = this.getQualityClass(link.quality);
+        const pingDisplay = link.ping_avg != null ? `${link.ping_avg.toFixed(1)} ms` : '--';
+        const pingTime = link.last_ping_time ? this.formatRelTime(link.last_ping_time) : '';
+        const throughputDisplay = (link.throughput_tx !== null && link.throughput_tx !== undefined)
+            ? `${this.formatThroughput(link.throughput_tx)} / ${this.formatThroughput(link.throughput_rx)}`
+            : '--';
+        const throughputTime = link.last_throughput_time ? this.formatRelTime(link.last_throughput_time) : '';
+        const src = R7.esc(link.source_node).replace(/&#39;/g, "\\'");
+        const tgt = R7.esc(link.target_node).replace(/&#39;/g, "\\'");
+        const status = link.status && link.status !== 'good' ? ` <span class="rf-link-status">${R7.esc(link.status)}</span>` : '';
+        return `
+                <tr class="rf-link-row ${cls}"${group ? ` data-in-group="${R7.esc(group)}"` : ''}${hide}
+                    data-source="${R7.esc(link.source_node)}"
+                    data-target="${R7.esc(link.target_node)}"
+                    onclick="RFStats.selectLink('${src}', '${tgt}')">
+                    <td>${label}${status}</td>
                     <td class="${qualityClass}">${link.quality || 0}%</td>
                     <td>${link.snr || 'N/A'}</td>
-                    <td title="${link.last_seen || ''}">${link.last_seen ? this.formatRelTime(link.last_seen) : '--'}</td>
+                    <td title="${R7.esc(link.last_seen || '')}">${link.last_seen ? this.formatRelTime(link.last_seen) : '--'}</td>
                     <td>${pingDisplay}${pingTime ? ` <small class="rf-last-time">(${pingTime})</small>` : ''}</td>
                     <td>${throughputDisplay}${throughputTime ? ` <small class="rf-last-time">(${throughputTime})</small>` : ''}</td>
                     <td>
                         <button class="btn btn-small btn-secondary"
-                                onclick="event.stopPropagation(); RFStats.triggerTest('${link.source_node}', '${link.target_node}', 'ping', this)">
+                                onclick="event.stopPropagation(); RFStats.triggerTest('${src}', '${tgt}', 'ping', this)">
                             Ping
                         </button>
                         <button class="btn btn-small btn-secondary"
-                                onclick="event.stopPropagation(); RFStats.triggerTest('${link.source_node}', '${link.target_node}', 'iperf', this)">
+                                onclick="event.stopPropagation(); RFStats.triggerTest('${src}', '${tgt}', 'iperf', this)">
                             iPerf
                         </button>
                     </td>
-                </tr>
-            `;
-        }
-
-        tbody.innerHTML = html;
+                </tr>`;
     },
 
     /**

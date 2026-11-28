@@ -228,6 +228,7 @@ const NodesModule = {
             const rfChannel = (node.rf_channel || '').toLowerCase();
             const services = (node.services_list || []).map(s => (s.name || '').toLowerCase()).join(' ');
             const observedStatus = (node.observed_status || '').toLowerCase();
+            const macHints = [...(node.mac_peers || []), node.mac_probably || ''].join(' ').toLowerCase();
 
             const matchesSearch = !search ||
                 name.includes(search) ||
@@ -238,6 +239,7 @@ const NodesModule = {
                 rfFreq.includes(search) ||
                 rfChannel.includes(search) ||
                 services.includes(search) ||
+                macHints.includes(search) ||
                 observedStatus.includes(search);
 
             let matchesScope = true;
@@ -337,7 +339,7 @@ const NodesModule = {
 
             html += `
                 <tr>
-                    <td><strong>${nameLink}</strong>${typeof Notes !== 'undefined' ? Notes.indicator(nodeName) : ''}</td>
+                    <td><strong>${nameLink}</strong>${node.mac_peers || node.mac_probably ? R7.macHint(node.mac_peers, node.mac_probably) : ''}${typeof Notes !== 'undefined' ? Notes.indicator(nodeName) : ''}</td>
                     <td>${ipLink}</td>
                     <td>${this.escapeHtml(modelText)}</td>
                     <td>${this.escapeHtml(firmwareText)}</td>

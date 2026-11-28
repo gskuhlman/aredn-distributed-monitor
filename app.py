@@ -69,6 +69,8 @@ import collector_health
 import weather
 import link_health
 import mesh_diagnostics
+import mac_identity
+import finding_times
 import incident_report
 import troubleshoot
 import voip
@@ -592,11 +594,10 @@ def api_get_node(name):
     services = database.get_node_services(node_name)
     links = database.get_node_all_links(node_name) if node.get('is_link_only') else database.get_node_links(node_name)
 
-    return jsonify({
-        'node': node,
-        'services': services,
-        'links': links
-    })
+    out = {'node': node, 'services': services, 'links': links}
+    if mac_identity.is_mac_name(node_name):
+        out['identity'] = mac_identity.identify(node_name)
+    return jsonify(out)
 
 
 @app.route('/api/nodes/all')
@@ -1640,6 +1641,24 @@ def gateway_error_response():
 def api_get_rf_links():
     """Get all RF links with current stats"""
     links = database.get_rf_links_with_latest_stats()
+    # Site of each end (Links page groups by site) and MAC-only hints.
+    infra = database.get_infrastructure_nodes()
+    codes = {c for c in infra.values() if c}
+    names = database.get_site_names()
+
+    def site(n):
+        code = infra.get(n) or database.site_code_from_name(n)
+        return code if code in codes else None
+    macs = mac_identity.brief({l[k] for l in links for k in ('source_node', 'target_node')})
+    for l in links:
+        for end in ('source', 'target'):
+            code = site(l[f'{end}_node'])
+            l[f'{end}_site'] = code
+            l[f'{end}_site_name'] = names.get(code, code) if code else None
+            info = macs.get(l[f'{end}_node'])
+            if info:
+                l[f'{end}_mac_peers'] = info['peers']
+                l[f'{end}_probably'] = info['probably']
     return jsonify(links)
 
 
@@ -3990,6 +4009,8 @@ def start_scheduler():
     prom_source.install(scheduler, run_prometheus_task)
     # Hourly: infrastructure links far below their potential.
     link_potential.install(scheduler)
+    # Every 15 min: Mesh Health run so each finding keeps its start time (Status page).
+    finding_times.install(scheduler)
     # Radio details over SSH from infrastructure nodes (once the key exists).
     ssh_collect.install(scheduler, run_ssh_collect_task)
     # Round 7: hourly scan-sample rollups, slow-degradation watch, storm forecast.

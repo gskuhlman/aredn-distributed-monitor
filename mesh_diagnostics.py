@@ -1191,6 +1191,11 @@ def run_health_check(hours=24, node_filter='all'):
         logger.warning("Mesh health band-edge check failed: %s", exc)
 
     findings = sorted(f.items, key=lambda x: (SEVERITY_ORDER.get(x['severity'], 9), x['category'], x['subject']))
+    try:
+        import finding_times
+        finding_times.stamp(findings, record=(hours == 24))
+    except Exception as exc:
+        logger.warning("Mesh health finding times failed: %s", exc)
     total_unfiltered = len(findings)
     node_filter = node_filter or 'all'
     if node_filter != 'all':
@@ -1225,4 +1230,16 @@ def run_health_check(hours=24, node_filter='all'):
         },
         'categories': CATEGORY_LABELS,
         'findings': findings,
+        'node_labels': _mac_labels(findings),
     }
+
+
+def _mac_labels(findings):
+    """{mac-name: {peers, probably}} for MAC-only names in the findings."""
+    try:
+        import mac_identity
+        names = {n for x in findings for n in (x.get('nodes') or []) if mac_identity.is_mac_name(n)}
+        return {k: {'peers': v['peers'], 'probably': v['probably']} for k, v in mac_identity.brief(names).items()}
+    except Exception as exc:
+        logger.warning("Mesh health MAC labels failed: %s", exc)
+        return {}

@@ -740,6 +740,15 @@ def get_all_observed_nodes():
             link_only.update(node_tag_flags(name, tags_map))
             observed.append(link_only)
 
+    # MAC-only placeholders: the radios that hear them and a likely real name.
+    import mac_identity
+    macs = mac_identity.brief([o['name'] for o in observed if mac_identity.is_mac_name(o.get('name'))])
+    for item in observed:
+        info = macs.get(item.get('name'))
+        if info:
+            item['mac_peers'] = info['peers']
+            item['mac_probably'] = info['probably']
+
     return sorted(observed, key=lambda item: item.get('name') or '')
 
 
