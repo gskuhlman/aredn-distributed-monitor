@@ -119,6 +119,7 @@ CATEGORY_LABELS = {
     'ethernet': 'Ethernet port (SSH)',
     'radio_settings': 'Radio settings (SSH)',
     'clock': 'Node clock (SSH)',
+    'timezone': 'Node clock / time zone',
 }
 
 # AREDN LQM block reasons -> what to do about them.
@@ -1052,6 +1053,22 @@ def _check_rate_vs_snr(f, scope):
                                     'snr_gap_db', 'chanbw', 'distance_km', 'gain_assumed')}})
 
 
+def _check_clocks(f, scope):
+    """Nodes whose clock is not on Central time or not set (node_clock.py:
+    read from each node's status page every few hours)."""
+    import node_clock
+    for name, row in sorted(node_clock.states().items()):
+        if name not in scope:
+            continue
+        p = node_clock.problem(row)
+        if not p:
+            continue
+        f.add('info' if p['kind'] == 'no_source' else 'warning', 'timezone', f"{p['title']}: {name}", [name],
+              p['detail'] + f" (read {row['checked_at']} from its {'status page' if row.get('via') == 'status' else 'SSH settings'}).",
+              p['advice'], {'source': 'node_clock', 'kind': p['kind'], 'offset_minutes': row.get('offset_minutes'),
+                            'zone': row.get('zone'), 'time_source': row.get('source')})
+
+
 def _check_ssh(f, scope, hours):
     """From the SSH radio details (ssh_collect.py): open chain alarms (one
     chain much weaker, or one stream at a good SNR) and kernel / radio
@@ -1185,6 +1202,10 @@ def run_health_check(hours=24, node_filter='all'):
         _check_channels(f, scope, weak_peer)
     except Exception as exc:  # never lose the whole report to this check
         logger.warning("Mesh health channel check failed: %s", exc)
+    try:
+        _check_clocks(f, scope)
+    except Exception as exc:
+        logger.warning("Mesh health clock check failed: %s", exc)
     try:
         _check_band_edges(f, scope)
     except Exception as exc:

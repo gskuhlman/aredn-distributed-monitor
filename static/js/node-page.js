@@ -307,6 +307,19 @@ const NodePage = {
         }
     },
 
+    // Clock / time zone (node_clock.py), read from the node's status page.
+    renderClockRow(c) {
+        const e = (v) => this.escapeHtml(v == null ? '' : String(v));
+        if (!c) return '<tr><td>Clock:</td><td>Not read yet</td></tr>';
+        const shown = [c.node_time, c.zone, c.source ? `(${c.source})` : ''].filter(Boolean).join(' ')
+            || (c.via === 'uci' ? `time zone ${c.zone || 'not set'} (SSH settings)` : 'unknown');
+        const p = c.problem;
+        const state = p ? `<span class="${p.kind === 'no_source' ? 'cm-note' : 'cm-warn'}">${e(p.title)}</span>`
+            : (c.central ? 'On Central time' : 'Not judged (old reading)');
+        return `<tr><td>Clock:</td><td>${e(shown)} · ${state} <small>read ${e(c.checked_at)}</small>
+            ${p ? `<br>${e(p.detail)}<br><small>${e(p.advice)}</small>` : ''}</td></tr>`;
+    },
+
     renderSummary() {
         const node = this.data.node;
         document.getElementById('node-summary').innerHTML = `
@@ -329,6 +342,7 @@ const NodePage = {
                 <tr><td>First Seen:</td><td>${this.formatDate(node.first_seen)}</td></tr>
                 <tr><td>Last Seen:</td><td>${this.formatDate(node.last_seen)}</td></tr>
                 <tr><td>Status:</td><td>${this.getNodeStatusText(node)}</td></tr>
+                ${this.renderClockRow(this.data.clock)}
                 <tr><td>Supernode:</td><td>${node.is_supernode === 1 ? 'Yes' : 'No'}</td></tr>
                 <tr><td>Shares WAN with mesh:</td><td>${node.mesh_gateway == null ? 'Not read yet' : (node.mesh_gateway ? 'Yes' : 'No')}</td></tr>
                 <tr><td>Latitude:</td><td>${this.escapeHtml(node.lat || 'N/A')}</td></tr>

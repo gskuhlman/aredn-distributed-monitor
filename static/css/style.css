@@ -3112,3 +3112,4 @@ tr.site-down td { opacity: 0.65; }
 .deleted-node .kv-table { border-collapse: collapse; margin-top: 8px; }
 .deleted-node .kv-table th { text-align: left; padding: 4px 16px 4px 0; color: var(--text-secondary, #888); font-weight: 500; vertical-align: top; white-space: nowrap; }
 .deleted-node .kv-table td { padding: 4px 0; overflow-wrap: anywhere; }
+.cm-note { color: #b9770e; font-weight: 600; }

@@ -505,6 +505,10 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 - [x] 130. **"Read over SSH" checkbox on the node page (admins only).** Node tag `ssh`: the SSH collector
       reads the node like an infrastructure node (`ssh_collect.targets()` = infrastructure + tagged +
       `SSH_NODES`) without marking it infrastructure. Ticking it runs a first read at once.
+- [x] 131. **Clock / time zone warnings.** Mesh Health category `timezone` (`node_clock.problem()`, readings
+      from the last 3 days): "Wrong time zone" (warning: time right but another zone, usually UTC),
+      "Clock not set" (warning: offset not whole hours), "Clock has no time source" (info: on time, no
+      NTP). The node page summary has a Clock row with the reading and the fix (`/api/nodes/full` `clock`).
 
 ## Pending radio work (outside the app)
 

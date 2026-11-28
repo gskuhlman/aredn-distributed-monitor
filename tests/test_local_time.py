@@ -82,3 +82,29 @@ def test_utc_to_local_and_labels():
     assert local_time.abbr('2026-01-15 12:00:00') in ('CST', 'CDT')
     assert local_time.label().startswith('Central time (')
     assert local_time.stamp('2026-11-10 13:20:44').startswith('2026-11-10 13:20 ')
+
+
+def test_clock_problems_in_mesh_health_and_node_api(mesh):
+    import app as app_module
+    import mesh_diagnostics
+    import node_clock
+    from datetime import datetime
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    for n in ('utc-node', 'unset-node', 'good-node', 'nontp-node'):
+        mesh.node(n)
+    node_clock.ensure_tables()
+    rows = [('utc-node', now, '5:49 pm', 'utc', 'ntp', 360, 0, 'status', None),
+            ('unset-node', now, '10:09 am', 'cst', 'none', -78, 0, 'status', None),
+            ('good-node', now, '11:49 am', 'cst', 'ntp', 0, 1, 'status', None),
+            ('nontp-node', now, '11:49 am', 'cst', 'none', 1, 1, 'status', None)]
+    with database.get_connection() as conn:
+        conn.executemany('INSERT INTO node_clock VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
+    found = {x['nodes'][0]: x for x in mesh_diagnostics.run_health_check(hours=24)['findings']
+             if x['category'] == 'timezone'}
+    assert found['utc-node']['severity'] == 'warning' and found['utc-node']['title'].startswith('Wrong time zone')
+    assert 'UTC' in found['utc-node']['detail']
+    assert found['unset-node']['title'].startswith('Clock not set')
+    assert found['nontp-node']['severity'] == 'info'
+    assert 'good-node' not in found
+    clock = app_module.app.test_client().get('/api/nodes/full/utc-node').get_json()['clock']
+    assert clock['problem']['kind'] == 'zone'

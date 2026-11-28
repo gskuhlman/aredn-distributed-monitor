@@ -153,6 +153,53 @@ def states():
         return {r['node_name']: dict(r) for r in conn.execute('SELECT * FROM node_clock')}
 
 
+FRESH_DAYS = 3          # older readings are not judged (the node may be gone)
+NO_SOURCE = ('none', 'local', '')
+
+
+def problem(row, now=None):
+    """What is wrong with a node's clock, from its node_clock row, or None.
+
+    {'kind': 'zone' | 'clock' | 'no_source', 'title', 'detail', 'advice'}:
+      zone      - the time is right but shown in another zone (offset a whole
+                  number of hours, usually UTC, AREDN's default)
+      clock     - the clock itself is wrong (offset not whole hours): not set
+      no_source - on time today but with no NTP, so it will drift
+    """
+    if not row or row.get('central') is None:
+        return None
+    now = now or datetime.now()
+    if (row.get('checked_at') or '') < (now - timedelta(days=FRESH_DAYS)).strftime(TS_FMT):
+        return None
+    off, src = row.get('offset_minutes'), (row.get('source') or '').lower()
+    shown = ' '.join(x for x in (row.get('node_time'), row.get('zone')) if x)
+    no_source = row.get('source') is not None and src in NO_SOURCE
+    if row['central']:
+        if no_source:
+            return {'kind': 'no_source', 'title': 'Clock has no time source',
+                    'detail': f"Its clock shows {shown}, right for now, but it has no time source ({src or 'none'}).",
+                    'advice': 'Set an NTP server on the node (Basic settings, Time), or it drifts and loses time on every reboot.'}
+        return None
+    if off is not None and abs(off) % 60 > 10 and 60 - abs(off) % 60 > 10:
+        return {'kind': 'clock', 'title': 'Clock not set',
+                'detail': f"Its clock shows {shown}, {abs(off)} min {'ahead of' if off > 0 else 'behind'} Central: "
+                          'the time itself is wrong, not just the zone' + ('; it has no time source' if no_source else '') + '.',
+                'advice': 'Set an NTP server on the node (Basic settings, Time) and its time zone to Central '
+                          '(America/Chicago); check that it can reach the NTP server.'}
+    what = describe(row).split(': ', 1)[1].split('. Click')[0]
+    return {'kind': 'zone', 'title': 'Wrong time zone', 'detail': what[:1].upper() + what[1:] + '.',
+            'advice': "Set the node's time zone to Central (America/Chicago): click the clock on the node's status "
+                      'page. Its logs and times then match the club\'s.'}
+
+
+def node_state(name):
+    """The node page "Clock" row: the stored reading plus problem()."""
+    row = states().get((name or '').lower())
+    if not row:
+        return None
+    return {**row, 'problem': problem(row)}
+
+
 def describe(row):
     """Fix text for a node not on Central time."""
     off = row.get('offset_minutes')
