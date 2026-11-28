@@ -3097,3 +3097,10 @@ tr.site-down td { opacity: 0.65; }
 .rf-overview-table tr.rf-pair-single td:first-child { padding-left: 24px; }
 .rf-overview-table .rf-dir { color: #333; }
 .rf-overview-table .rf-link-status { color: #b54708; font-size: 0.75rem; margin-left: 6px; text-transform: uppercase; }
+
+/* Link view: finding times and the "Check health" result line */
+.diag-finding-head .mh-time { margin-left: auto; }
+.diag-recheck { margin-top: 6px; font-size: 0.85rem; }
+.diag-step { margin-right: 10px; white-space: nowrap; }
+.diag-step.ok { color: #1a7f37; }
+.diag-step.bad { color: #b42318; }

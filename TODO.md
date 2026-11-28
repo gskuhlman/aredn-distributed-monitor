@@ -485,6 +485,12 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       as `[radio]` on Nodes, Links and Mesh Health), the name the same MAC had before ("probably"),
       LQM user blocks, WiFi survey BSSID, last station dump and same-prefix models; the node page
       has a "Who is this?" section. Tunnel "MACs" only trust a name the same radio reported.
+- [x] 127. **Link view: finding times, Check health, charts follow Time.** Link diagnosis
+      findings show "since HH:MM (duration)" (finding_times.link_key: pair + category + title with
+      numbers blanked; the 15-minute background run diagnoses every current RF pair). "Check health"
+      (`POST /api/rf-stats/recheck/<a>/<b>`, needs the login) scans both nodes, pings both and
+      diagnoses again. The page's own 1H-7D buttons are gone: every chart spans the shared Time
+      window, with day labels past 24 h.
 
 ## Pending radio work (outside the app)
 

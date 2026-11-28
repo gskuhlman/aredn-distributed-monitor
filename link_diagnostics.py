@@ -13,6 +13,7 @@ recommendation}. Severity is critical | warning | info | ok.
 """
 
 import json
+import logging
 import math
 import re
 from datetime import datetime, timedelta
@@ -22,6 +23,8 @@ import database
 import gateway
 import link_health
 import rf_stats
+
+logger = logging.getLogger(__name__)
 
 SEVERITY_ORDER = {'critical': 0, 'warning': 1, 'info': 2, 'ok': 3}
 
@@ -1441,6 +1444,14 @@ def diagnose_pair(a, b, hours=24):
     for check in CHECKS:
         check(ctx, findings)
     findings.sort(key=lambda x: SEVERITY_ORDER[x['severity']])
+    # When each problem started (finding_times.py; 24 h runs record, the
+    # 15-minute background run diagnoses every current RF pair).
+    try:
+        import finding_times
+        finding_times.stamp([x for x in findings if x['severity'] != 'ok'], record=(hours == 24),
+                            now=now, key=finding_times.link_key((a, b)))
+    except Exception as exc:
+        logger.warning("Link finding times failed: %s", exc)
     series = _series(ctx, start_dt, now)
     for n in nodes.values():
         n.pop('known_macs', None)

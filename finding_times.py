@@ -1,5 +1,8 @@
 """When did each Mesh Health finding start? (Status page times)
 
+Link diagnoses (Links page, one pair) are tracked the same way with
+link_key().
+
 The health check is recomputed on every run, so a finding has no time of its
 own. This remembers, per finding (category + the nodes it names), when it was
 first seen and when it was last seen. A finding not seen for GAP_MINUTES
@@ -11,6 +14,7 @@ uses); other windows just read, so a 7-day look back cannot restart the times.
 """
 
 import logging
+import re
 from datetime import datetime, timedelta
 
 import database
@@ -43,9 +47,17 @@ def key_of(finding):
     return f"{finding.get('category')}|{'|'.join(sorted(finding.get('nodes') or []))}"
 
 
-def stamp(findings, record=True, now=None):
+def link_key(pair):
+    """Key for a link diagnosis finding (link_diagnostics.py): the pair, the
+    category and the title with its numbers blanked, so "130.7 ms" -> "131 ms"
+    is the same finding."""
+    a, b = sorted(pair)
+    return lambda f: f"link|{a}|{b}|{f.get('category')}|{re.sub(r'[0-9]+([.:][0-9]+)*', '#', f.get('title') or '')}"
+
+
+def stamp(findings, record=True, now=None, key=key_of):
     """Add first_seen / last_seen to each finding (in place). record=False only
-    reads what is stored."""
+    reads what is stored. `key` names a finding (Mesh Health: category + nodes)."""
     _ensure()
     now = now or datetime.now()
     now_s = now.strftime(TS_FMT)
@@ -54,7 +66,7 @@ def stamp(findings, record=True, now=None):
         stored = {r['key']: dict(r) for r in conn.execute('SELECT * FROM health_finding_seen')}
         seen_now = {}
         for f in findings:
-            k = key_of(f)
+            k = key(f)
             row = stored.get(k)
             if record:
                 if k not in seen_now:
@@ -75,11 +87,21 @@ def stamp(findings, record=True, now=None):
 
 
 def run():
+    """Mesh Health, then the pair diagnosis of every current RF link (about
+    half a second each), so both keep their start times."""
+    import link_diagnostics
     import mesh_diagnostics
     try:
         mesh_diagnostics.run_health_check(hours=24)
     except Exception as exc:
         logger.warning('Background health check failed: %s', exc)
+    pairs = sorted({tuple(sorted((l['source_node'], l['target_node'])))
+                    for l in database.get_rf_links_with_latest_stats() if l.get('status') != 'removed'})
+    for a, b in pairs:
+        try:
+            link_diagnostics.diagnose_pair(a, b, hours=24)
+        except Exception as exc:
+            logger.warning('Background link diagnosis %s <-> %s failed: %s', a, b, exc)
 
 
 def install(scheduler):

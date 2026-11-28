@@ -111,3 +111,33 @@ def test_low_mcs_legacy_rate_does_not_crash(mesh):
         out = prom_watch.low_mcs_for_snr(conn, now)
     row = next(r for r in out if r['node'] == 'a')
     assert row['basis'] == 'nearest' and row['mcs'] == row['per_stream'] == 0
+
+
+def _weak_pair(mesh):
+    mesh.node('w0aa-col-rkt-s', lat=42.0, lon=-91.6, rf_frequency='5910', rf_chanbw=20, rf_status='on')
+    mesh.node('k9zz-far', lat=42.2, lon=-91.6, rf_frequency='5910', rf_chanbw=20, rf_status='on')
+    mesh.link('w0aa-col-rkt-s', 'k9zz-far', 'RF', quality=40, snr=9)
+
+
+def test_link_findings_carry_times_and_ignore_number_changes(mesh):
+    import link_diagnostics
+    _weak_pair(mesh)
+    d = link_diagnostics.diagnose_pair('w0aa-col-rkt-s', 'k9zz-far')
+    timed = [f for f in d['findings'] if f['severity'] in ('critical', 'warning')]
+    assert timed and all(f.get('first_seen') for f in timed)
+    key = finding_times.link_key(('k9zz-far', 'w0aa-col-rkt-s'))
+    assert key({'category': 'ping', 'title': 'Pings are slow (130.7 ms)'}) == \
+        key({'category': 'ping', 'title': 'Pings are slow (131 ms)'})
+    # A 7-day look only reads.
+    week = link_diagnostics.diagnose_pair('w0aa-col-rkt-s', 'k9zz-far', hours=168)
+    assert any(f.get('first_seen') for f in week['findings'])
+
+
+def test_recheck_endpoint_rediagnoses_without_gateway(mesh, monkeypatch):
+    import app as app_module
+    import gateway
+    _weak_pair(mesh)
+    monkeypatch.setattr(gateway, 'is_reachable', lambda: False)
+    data = app_module.app.test_client().post('/api/rf-stats/recheck/w0aa-col-rkt-s/k9zz-far?hours=24').get_json()
+    assert data['steps'][0]['step'] == 'Starting node' and not data['steps'][0]['ok']
+    assert data['diagnosis']['pair'] == ['w0aa-col-rkt-s', 'k9zz-far']

@@ -31,6 +31,23 @@ const R7 = {
         return parts.length ? ` <small class="mac-hint" title="MAC-only neighbour: [radios that hear it], and the name this MAC had before">${parts.join(' ')}</small>` : '';
     },
 
+    /** "since 07:15 (2h 10m)" from finding_times.py; date too when not today. */
+    findingTime(f, generatedAt) {
+        if (!f.first_seen) return '';
+        const parse = t => new Date(String(t).replace(' ', 'T'));
+        const first = parse(f.first_seen);
+        const now = generatedAt ? parse(generatedAt) : new Date();
+        if (Number.isNaN(first.getTime())) return '';
+        const mins = Math.max(0, Math.round((now - first) / 60000));
+        const dur = mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.floor(mins / 60)}h ${mins % 60}m`
+            : `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h`;
+        const sameDay = first.toDateString() === now.toDateString();
+        const when = (sameDay ? '' : f.first_seen.slice(5, 10) + ' ') + f.first_seen.slice(11, 16);
+        const stale = f.last_seen && generatedAt && f.last_seen < generatedAt.slice(0, 16)
+            ? ` · last seen ${this.esc(f.last_seen.slice(5, 16))}` : '';
+        return `<span class="mh-time" title="First seen ${this.esc(f.first_seen)}, last seen ${this.esc(f.last_seen || '')}">since ${this.esc(when)} (${dur})${stale}</span>`;
+    },
+
     hours(fallback = 24) {
         return (typeof GlobalFilter !== 'undefined' && GlobalFilter.state) ? GlobalFilter.hours() : fallback;
     },

@@ -48,7 +48,7 @@ const LinkProm = {
                     <button id="lp-add" class="btn btn-small btn-primary">Add alert</button>
                     <span id="lp-msg" class="form-hint"></span>
                 </div>`;
-            if (has) this.drawCharts(d);
+            if (has) this.drawCharts(d, hours);
             el.querySelector('#lp-add')?.addEventListener('click', () => this.add(el, a, b, hours));
             el.querySelectorAll('[data-lp-del]').forEach(btn => btn.addEventListener('click', async () => {
                 await fetch(`/api/link-alerts/${btn.dataset.lpDel}`, { method: 'DELETE' });
@@ -76,7 +76,7 @@ const LinkProm = {
             <span>LQM ping ${pq != null ? Math.round(pq) + '%' : '-'}${pms != null ? ' · ' + Number(pms).toFixed(1) + ' ms' : ''}</span></div>`;
     },
 
-    drawCharts(d) {
+    drawCharts(d, hours = 24) {
         const colors = ['#2980b9', '#c0392b'];
         const pts = (rows, key, scale = 1) => rows.filter(r => r[key] != null)
             .map(r => ({ x: new Date(r.timestamp.replace(' ', 'T')), y: r[key] * scale }));
@@ -91,7 +91,7 @@ const LinkProm = {
               borderDash: [4, 3], pointRadius: 0, borderWidth: 1 }
         ]).filter(s => s.data.length);
         const opts = (y) => ({ responsive: true, maintainAspectRatio: false, animation: false, parsing: true,
-            scales: { x: { type: 'time' }, y: { title: { display: !!y, text: y || '' }, beginAtZero: true } },
+            scales: { x: typeof RFStats !== 'undefined' ? RFStats.timeAxis(hours) : { type: 'time' }, y: { title: { display: !!y, text: y || '' }, beginAtZero: true } },
             plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } } });
         const mk = (id, datasets, y) => {
             const c = document.getElementById(id);

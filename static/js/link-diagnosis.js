@@ -34,6 +34,42 @@ const LinkDiagnosis = {
         }
     },
 
+    /**
+     * "Check health": scan both nodes now, ping both, diagnose again
+     * (/api/rf-stats/recheck). Without the login it re-diagnoses from what
+     * is stored and says so. Charts and the rest of the view reload after.
+     */
+    async recheck(btn) {
+        if (!this.pair) return;
+        const [a, b] = this.pair;
+        const hours = (typeof RFStats !== 'undefined' && RFStats.timeRangeHours) || 24;
+        const label = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+        const seq = ++this.requestSeq;
+        try {
+            const resp = await fetch(`/api/rf-stats/recheck/${encodeURIComponent(a)}/${encodeURIComponent(b)}?hours=${hours}`, { method: 'POST' });
+            const data = await resp.json().catch(() => ({}));
+            if (seq !== this.requestSeq) return;
+            let steps;
+            if (resp.ok) {
+                steps = (data.steps || []).map(s => `<span class="diag-step ${s.ok ? 'ok' : 'bad'}">${s.ok ? '✓' : '✗'} ${this.esc(s.step)}: ${this.esc(s.detail)}</span>`).join(' ');
+                this.recheckSteps = `Re-checked: ${steps || 'diagnosed again'}`;
+                this.data = data.diagnosis;
+                this.render();
+                this.renderCharts();
+            } else {
+                this.recheckSteps = `Could not scan (${this.esc(data.error || 'HTTP ' + resp.status)}): diagnosed again from stored data only.`;
+                await this.load(a, b, hours);
+            }
+            if (typeof RFStats !== 'undefined' && RFStats.selectedLink) RFStats.loadLinkHistory(a, b);
+        } catch (error) {
+            console.error('Link re-check failed:', error);
+        } finally {
+            this.recheckSteps = null;
+            if (btn) { btn.disabled = false; btn.textContent = label; }
+        }
+    },
+
     hide() {
         this.pair = null;
         this.requestSeq++;
@@ -56,7 +92,8 @@ const LinkDiagnosis = {
                         ? (d.verdict.severity === 'ok' ? 'Link OK (wired)' : 'Link OK (wired) · radio issues elsewhere')
                         : this.severityLabel(d.verdict.severity))}
                     <span class="diag-counts">${counts.critical} critical · ${counts.warning} warning ·
-                    ${counts.info} info · ${counts.ok} ok · last ${d.hours}h</span></div>
+                    ${counts.info} info · ${counts.ok} ok · last ${d.hours}h · checked ${this.esc((d.generated_at || '').slice(11, 16))}</span></div>
+                ${this.recheckSteps ? `<div class="diag-recheck">${this.recheckSteps}</div>` : ''}
                 <div class="diag-verdict-text">${this.esc(d.verdict.text)}</div>
                 ${(d.verdict.diagnose || []).map(([a, b]) =>
                     `<button class="btn btn-small diag-pair-btn" data-a="${this.esc(a)}" data-b="${this.esc(b)}">Diagnose ${this.esc(a)} ↔ ${this.esc(b)}</button>`).join(' ')}
@@ -132,7 +169,7 @@ const LinkDiagnosis = {
         return `<div class="diag-finding diag-${f.severity}">
             <div class="diag-finding-head"><span class="diag-badge">${this.esc(f.severity)}</span>
                 <span class="diag-cat">${this.esc(f.category)}</span>
-                <strong>${this.esc(f.title)}</strong></div>
+                <strong>${this.esc(f.title)}</strong>${f.first_seen ? R7.findingTime(f, this.data?.generated_at) : ''}</div>
             <div class="diag-finding-body">${this.esc(f.detail)}${evidence}${rec}${advisor}</div>
         </div>`;
     },
@@ -422,7 +459,7 @@ const LinkDiagnosis = {
             options: {
                 responsive: true, maintainAspectRatio: false,
                 interaction: { intersect: false, mode: 'index' },
-                scales: { x: { type: 'time' }, y: { beginAtZero: true, ...(scales.y || {}) } },
+                scales: { x: RFStats.timeAxis(this.data?.hours || 24, this.data?.generated_at), y: { beginAtZero: true, ...(scales.y || {}) } },
                 plugins: { legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 10 } } } }
             }
         }));

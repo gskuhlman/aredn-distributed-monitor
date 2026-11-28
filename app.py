@@ -3336,6 +3336,50 @@ def api_traceroute_node(node_name):
     return jsonify({'error': 'Traceroute failed or target unreachable'}), 500
 
 
+@app.route('/api/rf-stats/recheck/<a>/<b>', methods=['POST'])
+def api_rf_recheck(a, b):
+    """Links page "Check health": scan both nodes now (fresh LQM, SNR,
+    routes), ping both from the collector, then diagnose the pair again.
+    {steps: [{step, ok, detail}], diagnosis}. A scan, so it needs the login."""
+    a, b = a.lower(), b.lower()
+    hours = max(1, min(24 * 31, request.args.get('hours', 24, type=int)))
+    steps = []
+    reachable = gateway.is_reachable()
+    if not reachable:
+        steps.append({'step': 'Starting node', 'ok': False,
+                      'detail': 'not answering: no fresh data, diagnosed from what is stored'})
+    scanned = False
+    for name in (a, b):
+        node = database.get_node(name)
+        if not reachable:
+            break
+        if not node or not node.get('ip'):
+            steps.append({'step': f'Scan {name}', 'ok': False, 'detail': 'not a polled node (no IP)'})
+            continue
+        try:
+            result = scanner.run_targeted_scan(node['ip'], max_depth=0, target_name=name)
+            ok = not result.get('aborted') and not result.get('error')
+            scanned = scanned or ok
+            steps.append({'step': f'Scan {name}', 'ok': ok,
+                          'detail': 'read' if ok else (result.get('starting_node_error') or result.get('error') or 'failed')})
+        except Exception as exc:
+            steps.append({'step': f'Scan {name}', 'ok': False, 'detail': str(exc)})
+        try:
+            ping = rf_stats.ping_node(node['ip'])
+            ok = rf_stats.ping_ok(ping)
+            if ping:
+                src = b if name == a else a
+                database.update_link_history_ping(src, name, ping.get('min'), ping.get('avg'), ping.get('max'),
+                                                  ping.get('loss'), jitter=ping.get('jitter'))
+            steps.append({'step': f'Ping {name}', 'ok': ok,
+                          'detail': (f"{ping.get('avg')} ms, {ping.get('loss')}% loss" if ping else 'no answer')})
+        except Exception as exc:
+            steps.append({'step': f'Ping {name}', 'ok': False, 'detail': str(exc)})
+    if scanned:
+        socketio.emit('scan_complete', {'result': {'recheck': [a, b]}, 'network': database.get_network_graph_data()})
+    return jsonify({'steps': steps, 'diagnosis': link_diagnostics.diagnose_pair(a, b, hours=hours)})
+
+
 @app.route('/api/rf-stats/test/<source>/<target>', methods=['POST'])
 def api_trigger_rf_test(source, target):
     """Manually trigger a ping or iperf test for a specific link"""

@@ -192,13 +192,6 @@
                         <div class="rf-charts-header">
                             <div class="rf-header-left">
                                 <button id="rf-back-btn" class="btn btn-secondary hidden">Back to overview</button>
-                                <div class="time-range-selector">
-                                    <button class="time-btn" data-hours="1">1H</button>
-                                    <button class="time-btn" data-hours="6">6H</button>
-                                    <button class="time-btn" data-hours="12">12H</button>
-                                    <button class="time-btn active" data-hours="24">24H</button>
-                                    <button class="time-btn" data-hours="168">7D</button>
-                                </div>
                                 <button id="rf-ping-all" class="btn btn-secondary">Ping all</button>
                                 <label class="header-checkbox" title="Overlay NWS rain, temperature and wind on the quality and SNR charts">
                                     <input type="checkbox" id="rf-weather-toggle"> Weather</label>
@@ -243,6 +236,7 @@
                         <div id="selected-link-info" class="selected-link-info hidden">
                             <h2 id="selected-link-title"></h2>
                             <div class="selected-link-actions">
+                                <button id="chart-recheck-btn" class="btn btn-primary" title="Scan both nodes now, ping both, and check every issue again (needs the login for the scan)">Check health</button>
                                 <button id="chart-ping-btn" class="btn btn-secondary">Run ping test</button>
                                 <button id="chart-iperf-btn" class="btn btn-secondary">Run iPerf test</button>
                                 <button id="chart-live-btn" class="btn btn-secondary" title="Ping and traceroute between the two nodes from the nodes themselves">Check live path</button>

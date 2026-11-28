@@ -172,6 +172,26 @@ const RFStats = {
         }
     },
 
+    /**
+     * Time x-axis for the chosen window: spans the whole window (so a 7-day
+     * pick shows 7 days even where data is thin) and labels days when it
+     * covers more than one.
+     */
+    timeAxis(hours, endTs) {
+        hours = Number(hours) || 24;
+        const end = endTs ? new Date(String(endTs).replace(' ', 'T')) : new Date();
+        const max = Number.isNaN(end.getTime()) ? Date.now() : end.getTime();
+        const unit = hours <= 6 ? 'minute' : hours <= 48 ? 'hour' : hours <= 24 * 31 ? 'day' : 'month';
+        return {
+            type: 'time',
+            min: max - hours * 3600 * 1000,
+            max,
+            time: { unit, displayFormats: { minute: 'HH:mm', hour: hours <= 24 ? 'HH:mm' : 'MMM d HH:mm', day: 'MMM d', month: 'MMM yyyy' } },
+            ticks: { maxRotation: 0, autoSkip: true },
+            title: { display: false }
+        };
+    },
+
     /** Chart window in hours (from the shared filter bar's Time). */
     setHours(hours) {
         hours = Number(hours) || 24;
@@ -235,6 +255,8 @@ const RFStats = {
                 }
             });
         }
+
+        document.getElementById('chart-recheck-btn')?.addEventListener('click', (e) => LinkDiagnosis.recheck(e.target));
 
         const chartLiveBtn = document.getElementById('chart-live-btn');
         if (chartLiveBtn) {
@@ -688,6 +710,9 @@ const RFStats = {
      * Update all charts with new data
      */
     updateCharts(history) {
+        // Every chart follows the chosen window (shared filter bar's Time).
+        const axis = this.timeAxis(this.timeRangeHours);
+        Object.values(this.charts).forEach(c => { if (c?.options?.scales) c.options.scales.x = { ...axis }; });
         // Quality chart
         if (this.charts.quality) {
             const qualityData = history
