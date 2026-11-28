@@ -51,6 +51,8 @@ def test_node_api_and_nodes_list_carry_identity(mesh):
     client = app_module.app.test_client()
     data = client.get('/api/node/mac-e43883b67aad').get_json()
     assert data['identity']['peers'] == ['w0gq-col-rkt-e']
+    full = client.get('/api/nodes/full/mac-e43883b67aad').get_json()
+    assert full['identity']['mac'] == 'e4:38:83:b6:7a:ad'
     row = next(n for n in client.get('/api/nodes/all').get_json() if n['name'] == 'mac-e43883b67aad')
     assert row['mac_peers'] == ['w0gq-col-rkt-e']
 

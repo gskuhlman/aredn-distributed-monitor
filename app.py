@@ -666,7 +666,8 @@ def api_get_node_full(name):
         'unreachable_cause': unreachable.node_cause(node_name, hours=hours),
         'aim': _node_aim(node_name),
         'maintenance': _node_maintenance(node_name),
-        'peer_reach': reach_map
+        'peer_reach': reach_map,
+        'identity': mac_identity.identify(node_name) if mac_identity.is_mac_name(node_name) else None,
     })
 
 
