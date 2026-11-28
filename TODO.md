@@ -495,6 +495,13 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       Check health sits next to Ping all: on the list it pings every RF link and diagnoses every pair
       (`POST /api/rf-stats/recheck-all`), on one link it re-checks that link. Each pair shows its
       critical / warning counts from its latest check (`GET /api/rf-stats/issues`).
+- [x] 129. **Delete node on the node page (admins only).** A Delete node button shows only when logged
+      in as an admin (the server refuses everyone else: 401 / 403). Deleting removes the node's links,
+      services and every history table (`database.NODE_HISTORY_TABLES`, `PAIR_HISTORY_TABLES`); notes,
+      change-log entries and events stay. A record is kept in `deleted_nodes` (deleted_nodes.py): last
+      name, the MACs neighbours heard it on, IP, model, firmware, location, channel, site, tags,
+      neighbours, services, who deleted it and when (`GET /api/nodes/deleted[/<name>]`); the node page
+      shows it for a deleted name. Its MACs still name MAC-only neighbours ("probably <name>").
 
 ## Pending radio work (outside the app)
 

@@ -298,10 +298,10 @@ def delete(names, force=False):
         if name in active and not force:
             refused[name] = 'active: the next scan would re-create it'
             continue
-        database.delete_node(name)
         with database.get_connection() as conn:
-            health_rows += conn.execute('DELETE FROM node_health_history WHERE node_name = ?',
-                                        (name,)).rowcount
+            health_rows += conn.execute('SELECT COUNT(*) FROM node_health_history WHERE node_name = ?',
+                                        (name,)).fetchone()[0]
+        database.delete_node(name)   # also drops its history, keeps a deleted_nodes record
         done.append(name)
     if done:
         logger.info('Cleanup: deleted %s (%d health rows)', ', '.join(done), health_rows)

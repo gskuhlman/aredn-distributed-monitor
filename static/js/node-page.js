@@ -31,7 +31,63 @@ const NodePage = {
                 this.setTag(tag, event.target.checked);
             });
         }
+        document.getElementById('node-delete')?.addEventListener('click', () => this.deleteNode());
+        document.addEventListener('auth-changed', () => this.showDelete());
+        this.showDelete();
         await this.load();
+    },
+
+    // Delete is shown to admins only (the server refuses everyone else too).
+    async showDelete() {
+        const btn = document.getElementById('node-delete');
+        if (!btn) return;
+        const s = typeof Auth !== 'undefined' ? await Auth.status() : null;
+        btn.hidden = !(s && s.is_admin && (s.logged_in || s.enabled === false));
+    },
+
+    async deleteNode() {
+        const name = this.nodeName;
+        if (!confirm(`Delete ${name}?\n\nIts links, services and all history are removed. ` +
+                     'Its last name, MAC addresses, model, location and neighbours are kept as a deleted-node record. ' +
+                     'If it is still on the air the next scan adds it back.')) return;
+        const btn = document.getElementById('node-delete');
+        btn.disabled = true;
+        try {
+            const r = await fetch(`/api/nodes/delete/${encodeURIComponent(name)}`, { method: 'POST' });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.success) throw new Error(d.error || `HTTP ${r.status}`);
+            this.showToast('success', 'Node deleted', `${name} removed; its record is kept`);
+            this.renderDeleted(d.kept);
+        } catch (e) {
+            this.showToast('error', 'Delete failed', e.message);
+        } finally {
+            btn.disabled = false;
+        }
+    },
+
+    renderDeleted(rec) {
+        const e = (v) => this.escapeHtml(v == null ? '' : String(v));
+        const i = (rec && rec.info) || {};
+        const rows = [
+            ['Last name', rec ? rec.name : this.nodeName],
+            ['MAC addresses', (rec && rec.macs.length) ? rec.macs.join(', ') : 'none heard'],
+            ['IP', i.ip], ['Model', i.model], ['Firmware', i.firmware_version],
+            ['Location', i.lat != null && i.lon != null ? `${i.lat}, ${i.lon}` : null],
+            ['Channel', i.rf_frequency ? `${i.rf_frequency} MHz${i.rf_chanbw ? ` / ${i.rf_chanbw} MHz` : ''}` : null],
+            ['SSID / mode', [i.rf_ssid, i.rf_mode].filter(Boolean).join(' / ')],
+            ['Site', i.site], ['Tags', (i.tags || []).join(', ')],
+            ['Neighbours', (i.peers || []).join(', ')], ['Link types', (i.link_types || []).join(', ')],
+            ['Services', (i.services || []).join(', ')], ['Description', i.description],
+            ['First / last seen', [i.first_seen, i.last_seen].filter(Boolean).join(' → ')],
+            ['Deleted', rec ? `${rec.deleted_at}${rec.deleted_by ? ` by ${rec.deleted_by}` : ''}` : null],
+        ].filter(([, v]) => v);
+        document.getElementById('node-delete').hidden = true;
+        document.querySelector('.node-page-content').innerHTML = `<section class="node-section deleted-node">
+            <h2>Deleted node</h2>
+            <p>This node was deleted: its history is gone, this record is kept. If it comes back on the air the next scan adds it again.</p>
+            <table class="kv-table">${rows.map(([k, v]) => `<tr><th>${e(k)}</th><td>${e(v)}</td></tr>`).join('')}</table>
+        </section>`;
+        this.setStatus('Deleted');
     },
 
     async load() {
@@ -43,6 +99,8 @@ const NodePage = {
             this.render();
             this.setStatus('Loaded');
         } catch (error) {
+            const gone = await fetch(`/api/nodes/deleted/${encodeURIComponent(this.nodeName)}`).catch(() => null);
+            if (gone && gone.ok) { this.renderDeleted(await gone.json()); return; }
             this.setStatus('Failed to load');
             document.getElementById('node-summary').innerHTML = `<p class="error">${this.escapeHtml(error.message)}</p>`;
         }

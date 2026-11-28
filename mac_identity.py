@@ -63,6 +63,12 @@ def _previous_names(conn):
                                  FROM {table} WHERE peer IS NOT NULL AND peer != '' AND peer NOT LIKE 'mac-%'
                                  GROUP BY peer, node_name, mac'''):
             out.setdefault(_key(r['mac']), []).append({**r, 'source': src})
+    try:
+        import deleted_nodes
+        for r in deleted_nodes.mac_names(conn):
+            out.setdefault(_key(r['mac']), []).append({**r, 'reporter': None, 'source': 'deleted node'})
+    except sqlite3.OperationalError:
+        pass
     for key, items in out.items():
         best = {}
         for i in items:
@@ -178,8 +184,12 @@ def identify(name):
                      'Ask the owner of ' + ', '.join(sorted({s['peer'] for s in seen_by})) + ' who is on that tunnel.')
     if probably:
         p = prev[0]
-        hints.append(f"Same MAC was named {probably} (seen by {p['reporter']} via {p['source']}, "
-                     f"last {p['last_seen']}): probably that node, now listed without its hostname.")
+        if p['source'] == 'deleted node':
+            hints.append(f"Same MAC belonged to {probably}, a node deleted here (last seen {p['last_seen']}): "
+                         "probably that node back on the air, listed without its hostname.")
+        else:
+            hints.append(f"Same MAC was named {probably} (seen by {p['reporter']} via {p['source']}, "
+                         f"last {p['last_seen']}): probably that node, now listed without its hostname.")
     if blocked:
         hints.append(f"Blocked on purpose in the LQM settings of {', '.join(blocked)}: "
                      "a blocked neighbour is never asked for its name, so it stays MAC-only.")

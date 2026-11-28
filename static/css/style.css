@@ -3107,3 +3107,8 @@ tr.site-down td { opacity: 0.65; }
 .rf-overview-table .rf-issues { margin-left: 10px; font-size: 0.75rem; }
 .rf-overview-table .rf-issues .mh-sev { font-size: 0.72rem; }
 .rf-overview-table .rf-issues-none { color: #1a7f37; }
+
+/* Node page: deleted-node record */
+.deleted-node .kv-table { border-collapse: collapse; margin-top: 8px; }
+.deleted-node .kv-table th { text-align: left; padding: 4px 16px 4px 0; color: var(--text-secondary, #888); font-weight: 500; vertical-align: top; white-space: nowrap; }
+.deleted-node .kv-table td { padding: 4px 0; overflow-wrap: anywhere; }

@@ -71,6 +71,7 @@ import link_health
 import mesh_diagnostics
 import mac_identity
 import finding_times
+import deleted_nodes
 import incident_report
 import troubleshoot
 import voip
@@ -1441,8 +1442,22 @@ def api_delete_node(name):
     if not database.get_observed_node(node_name):
         return jsonify({'error': 'Node not found'}), 404
 
-    count = database.delete_node(node_name)
-    return jsonify({'success': True, 'deleted': count})
+    from flask import session as _session
+    by = _session.get('auth_user') if auth.enabled() else None
+    count = database.delete_node(node_name, deleted_by=by)
+    database.log_event('node_deleted', node_name, f'Deleted by {by or "admin"}; name and MACs kept', 'info')
+    return jsonify({'success': True, 'deleted': count, 'kept': deleted_nodes.get(node_name)})
+
+
+@app.route('/api/nodes/deleted')
+def api_deleted_nodes():
+    return jsonify(deleted_nodes.list_all())
+
+
+@app.route('/api/nodes/deleted/<name>')
+def api_deleted_node(name):
+    row = deleted_nodes.get(name.lower())
+    return (jsonify(row), 200) if row else (jsonify({'error': 'Not a deleted node'}), 404)
 
 
 @app.route('/api/links')

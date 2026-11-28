@@ -481,10 +481,44 @@ def init_db():
             cursor.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('created_at_local', '1')")
 
 
-def delete_node(name):
-    """Delete a node and its link/service/history state."""
+# History deleted with a node (delete_node). Notes, change-log entries and
+# events stay: they are operator records, not samples.
+NODE_HISTORY_TABLES = (
+    'node_health_history', 'node_uptime_daily', 'monthly_nodes', 'monthly_services', 'service_probes',
+    'service_check_daily', 'service_checks', 'service_seen', 'call_quality_state', 'node_clock', 'node_welcome',
+    'routing_errors', 'wifi_survey', 'wifi_survey_queue', 'syslog_messages', 'prom_node_samples',
+    'prom_iface_samples', 'prom_station_samples', 'prom_lqm_samples', 'prom_watch_state', 'ssh_node_samples',
+    'ssh_eth_samples', 'ssh_fw_samples', 'ssh_iface_samples', 'ssh_radio_samples', 'ssh_station_samples',
+    'ssh_survey_samples', 'ssh_snapshots', 'ssh_settings', 'ssh_alarm_state',
+)
+PAIR_HISTORY_TABLES = ('link_history_hourly', 'link_state_log', 'monthly_links', 'degradation_state',
+                       'tunnel_samples', 'voip_test_results')
+
+
+def delete_node(name, deleted_by=None, keep_record=True):
+    """Delete a node and its link/service/history state. keep_record leaves a
+    short record (last name, MACs, model, location ...) in deleted_nodes."""
     with get_connection() as conn:
         cursor = conn.cursor()
+        if keep_record:
+            import deleted_nodes
+            macs, info = deleted_nodes.snapshot(conn, name)
+            deleted_nodes.record(conn, name, macs, info, by=deleted_by)
+        for table in NODE_HISTORY_TABLES:
+            try:
+                cursor.execute(f'DELETE FROM {table} WHERE node_name = ?', (name,))
+            except sqlite3.OperationalError:
+                pass
+        for table in PAIR_HISTORY_TABLES:
+            try:
+                cursor.execute(f'DELETE FROM {table} WHERE source_node = ? OR target_node = ?', (name, name))
+            except sqlite3.OperationalError:
+                pass
+        try:
+            cursor.execute("DELETE FROM health_finding_seen WHERE key LIKE ? OR key LIKE ?",
+                           (f'%|{name}|%', f'%|{name}'))
+        except sqlite3.OperationalError:
+            pass
         # Delete services
         cursor.execute('DELETE FROM services WHERE node_name = ?', (name,))
         # Delete links (both directions)
