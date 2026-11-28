@@ -3104,3 +3104,6 @@ tr.site-down td { opacity: 0.65; }
 .diag-step { margin-right: 10px; white-space: nowrap; }
 .diag-step.ok { color: #1a7f37; }
 .diag-step.bad { color: #b42318; }
+.rf-overview-table .rf-issues { margin-left: 10px; font-size: 0.75rem; }
+.rf-overview-table .rf-issues .mh-sev { font-size: 0.72rem; }
+.rf-overview-table .rf-issues-none { color: #1a7f37; }

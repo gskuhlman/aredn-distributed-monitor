@@ -491,6 +491,10 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       (`POST /api/rf-stats/recheck/<a>/<b>`, needs the login) scans both nodes, pings both and
       diagnoses again. The page's own 1H-7D buttons are gone: every chart spans the shared Time
       window, with day labels past 24 h.
+- [x] 128. **"RF links" page; Check health in its top bar.** The Links page is renamed RF links.
+      Check health sits next to Ping all: on the list it pings every RF link and diagnoses every pair
+      (`POST /api/rf-stats/recheck-all`), on one link it re-checks that link. Each pair shows its
+      critical / warning counts from its latest check (`GET /api/rf-stats/issues`).
 
 ## Pending radio work (outside the app)
 

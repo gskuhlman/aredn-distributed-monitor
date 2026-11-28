@@ -256,7 +256,10 @@ const RFStats = {
             });
         }
 
-        document.getElementById('chart-recheck-btn')?.addEventListener('click', (e) => LinkDiagnosis.recheck(e.target));
+        document.getElementById('rf-check-health')?.addEventListener('click', (e) => {
+            if (this.selectedLink) LinkDiagnosis.recheck(e.currentTarget);
+            else this.recheckAll(e.currentTarget);
+        });
 
         const chartLiveBtn = document.getElementById('chart-live-btn');
         if (chartLiveBtn) {
@@ -292,11 +295,13 @@ const RFStats = {
      */
     async loadRFLinks() {
         try {
-            const [linksResp, netResp] = await Promise.all([
+            const [linksResp, netResp, issuesResp] = await Promise.all([
                 fetch('/api/rf-stats/links'),
-                fetch('/api/network')
+                fetch('/api/network'),
+                fetch('/api/rf-stats/issues').catch(() => null)
             ]);
             this.rfLinks = await linksResp.json();
+            this.issues = issuesResp && issuesResp.ok ? await issuesResp.json() : {};
             this.networkData = netResp.ok ? await netResp.json() : { nodes: [], edges: [] };
 
             this.filterLinks();
@@ -443,7 +448,7 @@ const RFStats = {
         }
         const grouped = document.getElementById('rf-group-site')?.checked !== false;
         tbody.innerHTML = grouped ? this.groupedRows(links)
-            : links.map(link => this.linkRow(link, this.pairLabel(link, '&harr;'))).join('');
+            : links.map(link => this.linkRow(link, this.pairLabel(link, '&harr;') + this.issueBadge(link.source_node, link.target_node))).join('');
         tbody.querySelectorAll('tr.rf-group-row').forEach(row => row.addEventListener('click', () => {
             const g = row.dataset.group;
             const open = row.classList.toggle('collapsed');
@@ -451,6 +456,47 @@ const RFStats = {
             this.collapsedGroups = this.collapsedGroups || new Set();
             open ? this.collapsedGroups.add(g) : this.collapsedGroups.delete(g);
         }));
+    },
+
+    /**
+     * "Check health" on the list: ping every RF link, diagnose every pair
+     * again (/api/rf-stats/recheck-all), then repaint with the new counts.
+     */
+    async recheckAll(btn) {
+        const status = document.getElementById('rf-ping-status');
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Checking…';
+        if (status) status.textContent = 'Pinging every RF link and diagnosing every pair… ';
+        try {
+            const resp = await fetch('/api/rf-stats/recheck-all', { method: 'POST' });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (status) status.textContent = `Check health: ${data.error || 'HTTP ' + resp.status}. `;
+                return;
+            }
+            this.issues = data.issues || {};
+            await this.loadRFLinks();
+            if (status) status.textContent = 'Checked ' + new Date().toTimeString().slice(0, 5) + ': '
+                + (data.steps || []).map(s => `${s.ok ? '✓' : '✗'} ${s.step} (${s.detail})`).join(', ') + '. ';
+        } catch (error) {
+            if (status) status.textContent = 'Check health failed. ';
+            console.error('Check health failed:', error);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = label;
+        }
+    },
+
+    /** "2 critical · 1 warning" for a pair, from its latest check. */
+    issueBadge(a, b) {
+        const s = (this.issues || {})[[a, b].sort().join('|')];
+        if (!s) return '';
+        const parts = [];
+        if (s.critical) parts.push(`<span class="mh-sev mh-sev-critical">${s.critical} critical</span>`);
+        if (s.warning) parts.push(`<span class="mh-sev mh-sev-warning">${s.warning} warning</span>`);
+        const body = parts.length ? parts.join(' ') : '<span class="rf-issues-none">no problems</span>';
+        return ` <span class="rf-issues" title="From the pair diagnosis at ${R7.esc(s.checked)}; open the link for details">${body}</span>`;
     },
 
     /** "a ↔ b" with MAC-only hints ([radios that hear it] probably name). */
@@ -502,7 +548,7 @@ const RFStats = {
                 const also = others.length ? ` <small class="rf-group-count">also under ${others.map(c => R7.esc(c)).join(', ')}</small>` : '';
                 if (p.links.length === 1) {
                     const l = p.links[0];
-                    html += this.linkRow(l, `${this.pairLabel(l, '&rarr;')} <small class="rf-group-count">one direction only</small>${also}`, gid, hide, 'rf-pair-single');
+                    html += this.linkRow(l, `${this.pairLabel(l, '&rarr;')} <small class="rf-group-count">one direction only</small>${also}${this.issueBadge(l.source_node, l.target_node)}`, gid, hide, 'rf-pair-single');
                     continue;
                 }
                 const [a, b] = p.names;
@@ -512,7 +558,7 @@ const RFStats = {
                         source_mac_peers: first.source_node === a ? first.source_mac_peers : first.target_mac_peers,
                         source_probably: first.source_node === a ? first.source_probably : first.target_probably,
                         target_mac_peers: first.source_node === a ? first.target_mac_peers : first.source_mac_peers,
-                        target_probably: first.source_node === a ? first.target_probably : first.source_probably }, '&harr;')}${also}</td></tr>`;
+                        target_probably: first.source_node === a ? first.target_probably : first.source_probably }, '&harr;')}${also}${this.issueBadge(a, b)}</td></tr>`;
                 for (const l of p.links) {
                     html += this.linkRow(l, `<span class="rf-dir">${R7.esc(l.source_node)} &rarr; ${R7.esc(l.target_node)}</span>`, gid, hide, 'rf-dir-row');
                 }

@@ -3336,6 +3336,31 @@ def api_traceroute_node(node_name):
     return jsonify({'error': 'Traceroute failed or target unreachable'}), 500
 
 
+@app.route('/api/rf-stats/issues')
+def api_rf_issues():
+    """Critical / warning / info counts per pair from each pair's latest check."""
+    return jsonify(finding_times.link_summary())
+
+
+@app.route('/api/rf-stats/recheck-all', methods=['POST'])
+def api_rf_recheck_all():
+    """RF links page "Check health" (overview): ping every RF link from the
+    collector, then diagnose every current pair again. Needs the login."""
+    steps = []
+    if gateway.is_reachable():
+        try:
+            results = rf_stats.ping_all_rf_links()
+            answered = sum(1 for r in (results or []) if r.get('reachable'))
+            steps.append({'step': 'Ping all', 'ok': True, 'detail': f'{len(results or [])} link(s) pinged, {answered} answered'})
+        except Exception as exc:
+            steps.append({'step': 'Ping all', 'ok': False, 'detail': str(exc)})
+    else:
+        steps.append({'step': 'Starting node', 'ok': False, 'detail': 'not answering: no fresh pings'})
+    n, failed = finding_times.diagnose_all_links()
+    steps.append({'step': 'Diagnose', 'ok': not failed, 'detail': f'{n} pair(s) checked' + (f', {failed} failed' if failed else '')})
+    return jsonify({'steps': steps, 'issues': finding_times.link_summary()})
+
+
 @app.route('/api/rf-stats/recheck/<a>/<b>', methods=['POST'])
 def api_rf_recheck(a, b):
     """Links page "Check health": scan both nodes now (fresh LQM, SNR,

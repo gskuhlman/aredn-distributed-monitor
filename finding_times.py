@@ -86,22 +86,50 @@ def stamp(findings, record=True, now=None, key=key_of):
     return findings
 
 
+def link_summary():
+    """{"a|b": {critical, warning, info, checked}} from each pair's latest
+    recorded diagnosis (RF links page badges)."""
+    _ensure()
+    latest, out = {}, {}
+    with database.get_connection() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT key, severity, last_seen FROM health_finding_seen WHERE key LIKE 'link|%'")]
+    for r in rows:
+        pair = '|'.join(r['key'].split('|')[1:3])
+        latest[pair] = max(latest.get(pair, ''), r['last_seen'])
+    for r in rows:
+        pair = '|'.join(r['key'].split('|')[1:3])
+        if r['last_seen'] != latest[pair]:
+            continue
+        s = out.setdefault(pair, {'critical': 0, 'warning': 0, 'info': 0, 'checked': latest[pair]})
+        if r['severity'] in s:
+            s[r['severity']] += 1
+    return out
+
+
+def diagnose_all_links():
+    """Diagnose every current RF pair over 24 h (records the times)."""
+    import link_diagnostics
+    pairs = sorted({tuple(sorted((l['source_node'], l['target_node'])))
+                    for l in database.get_rf_links_with_latest_stats() if l.get('status') != 'removed'})
+    failed = 0
+    for a, b in pairs:
+        try:
+            link_diagnostics.diagnose_pair(a, b, hours=24)
+        except Exception as exc:
+            failed += 1
+            logger.warning('Link diagnosis %s <-> %s failed: %s', a, b, exc)
+    return len(pairs), failed
+
+
 def run():
     """Mesh Health, then the pair diagnosis of every current RF link (about
     half a second each), so both keep their start times."""
-    import link_diagnostics
     import mesh_diagnostics
     try:
         mesh_diagnostics.run_health_check(hours=24)
     except Exception as exc:
         logger.warning('Background health check failed: %s', exc)
-    pairs = sorted({tuple(sorted((l['source_node'], l['target_node'])))
-                    for l in database.get_rf_links_with_latest_stats() if l.get('status') != 'removed'})
-    for a, b in pairs:
-        try:
-            link_diagnostics.diagnose_pair(a, b, hours=24)
-        except Exception as exc:
-            logger.warning('Background link diagnosis %s <-> %s failed: %s', a, b, exc)
+    diagnose_all_links()
 
 
 def install(scheduler):

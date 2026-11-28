@@ -141,3 +141,16 @@ def test_recheck_endpoint_rediagnoses_without_gateway(mesh, monkeypatch):
     data = app_module.app.test_client().post('/api/rf-stats/recheck/w0aa-col-rkt-s/k9zz-far?hours=24').get_json()
     assert data['steps'][0]['step'] == 'Starting node' and not data['steps'][0]['ok']
     assert data['diagnosis']['pair'] == ['w0aa-col-rkt-s', 'k9zz-far']
+
+
+def test_recheck_all_and_issue_counts(mesh, monkeypatch):
+    import app as app_module
+    import gateway
+    _weak_pair(mesh)
+    monkeypatch.setattr(gateway, 'is_reachable', lambda: False)
+    client = app_module.app.test_client()
+    data = client.post('/api/rf-stats/recheck-all').get_json()
+    assert [s['step'] for s in data['steps']] == ['Starting node', 'Diagnose']
+    counts = data['issues']['k9zz-far|w0aa-col-rkt-s']
+    assert counts['critical'] + counts['warning'] > 0 and counts['checked']
+    assert client.get('/api/rf-stats/issues').get_json() == data['issues']

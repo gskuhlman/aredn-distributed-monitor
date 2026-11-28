@@ -50,7 +50,7 @@
                         <div class="nav-group">
                             <div class="nav-group-title">Nodes &amp; links</div>
                             <button class="tab-btn" data-tab="nodes">Nodes</button>
-                            <button class="tab-btn" data-tab="rf-stats" title="RF links, pair diagnosis, and Link Stability (flapping and asymmetric links) at the bottom">Links</button>
+                            <button class="tab-btn" data-tab="rf-stats" title="RF links, pair diagnosis, and Link Stability (flapping and asymmetric links) at the bottom">RF links</button>
                             <button class="tab-btn" data-tab="voip">VoIP &amp; Phones</button>
                             <button class="tab-btn" data-tab="services" title="Every advertised service by category, and the devices on each node">Services &amp; Devices</button>
                             <button class="tab-btn" data-tab="eventlog" title="Nodes and links coming and going, frequency changes, scans and alarms">Event Log</button>
@@ -192,6 +192,7 @@
                         <div class="rf-charts-header">
                             <div class="rf-header-left">
                                 <button id="rf-back-btn" class="btn btn-secondary hidden">Back to overview</button>
+                                <button id="rf-check-health" class="btn btn-primary" title="Check every issue again. On the list: ping every RF link and diagnose every pair. On one link: scan both nodes, ping both, diagnose. Needs the login.">Check health</button>
                                 <button id="rf-ping-all" class="btn btn-secondary">Ping all</button>
                                 <label class="header-checkbox" title="Overlay NWS rain, temperature and wind on the quality and SNR charts">
                                     <input type="checkbox" id="rf-weather-toggle"> Weather</label>
@@ -236,7 +237,6 @@
                         <div id="selected-link-info" class="selected-link-info hidden">
                             <h2 id="selected-link-title"></h2>
                             <div class="selected-link-actions">
-                                <button id="chart-recheck-btn" class="btn btn-primary" title="Scan both nodes now, ping both, and check every issue again (needs the login for the scan)">Check health</button>
                                 <button id="chart-ping-btn" class="btn btn-secondary">Run ping test</button>
                                 <button id="chart-iperf-btn" class="btn btn-secondary">Run iPerf test</button>
                                 <button id="chart-live-btn" class="btn btn-secondary" title="Ping and traceroute between the two nodes from the nodes themselves">Check live path</button>
