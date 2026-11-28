@@ -90,3 +90,24 @@ def test_health_check_reports_times(mesh):
     found = [x for x in report['findings'] if x['category'] == 'band_edge']
     assert found and found[0]['first_seen'] and found[0]['last_seen']
     assert 'node_labels' in report
+
+
+def test_low_mcs_legacy_rate_does_not_crash(mesh):
+    """A rate matching no 802.11n/ac rate (legacy frames, basis 'nearest')
+    used to raise "cannot access local variable 'm'" and kill the rate check."""
+    import prom_source
+    import prom_watch
+    mesh.node('a', rf_chanbw=20)
+    mesh.node('b', rf_chanbw=20)
+    prom_source.ensure_tables()
+    now = datetime.now()
+    with database.get_connection() as conn:
+        for i in range(4):
+            t = (now - timedelta(minutes=10 * i)).strftime('%Y-%m-%d %H:%M:%S')
+            conn.execute('INSERT INTO prom_station_samples (node_name, timestamp, mac, peer, tx_rate) VALUES (?, ?, ?, ?, ?)',
+                         ('a', t, 'aa:bb:cc:dd:ee:ff', 'b', 6e6))
+            conn.execute('INSERT INTO prom_lqm_samples (node_name, timestamp, peer, snr) VALUES (?, ?, ?, ?)',
+                         ('a', t, 'b', 35))
+        out = prom_watch.low_mcs_for_snr(conn, now)
+    row = next(r for r in out if r['node'] == 'a')
+    assert row['basis'] == 'nearest' and row['mcs'] == row['per_stream'] == 0

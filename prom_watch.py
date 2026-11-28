@@ -333,6 +333,7 @@ def low_mcs_for_snr(conn, now=None, hours=6):
         rates = [v[1] for v in vals if v[1]]
         rate = round(median_low(rates), 1) if rates else None
         bw = widths.get(key[0]) or 20
+        m = None
         if len(reported) >= MIN_SAMPLES:
             m = int(median_low(reported))
             fits, basis = [(m // 8 + 1, m % 8)], 'reported'
@@ -344,7 +345,7 @@ def low_mcs_for_snr(conn, now=None, hours=6):
         nss, per_stream = max(fits, key=lambda f: f[1])
         low, supports = _low(per_stream, s)
         if low:
-            out.append({'node': key[0], 'peer': key[1], 'mcs': per_stream if basis == 'rate' else m,
+            out.append({'node': key[0], 'peer': key[1], 'mcs': m if basis == 'reported' else per_stream,
                         'per_stream': per_stream, 'streams': nss, 'basis': basis, 'fits': fits,
                         'snr': round(s), 'supports': supports, 'rate_mbps': rate, 'chanbw': bw,
                         'source': source[key]})
