@@ -502,6 +502,9 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       name, the MACs neighbours heard it on, IP, model, firmware, location, channel, site, tags,
       neighbours, services, who deleted it and when (`GET /api/nodes/deleted[/<name>]`); the node page
       shows it for a deleted name. Its MACs still name MAC-only neighbours ("probably <name>").
+- [x] 130. **"Read over SSH" checkbox on the node page (admins only).** Node tag `ssh`: the SSH collector
+      reads the node like an infrastructure node (`ssh_collect.targets()` = infrastructure + tagged +
+      `SSH_NODES`) without marking it infrastructure. Ticking it runs a first read at once.
 
 ## Pending radio work (outside the app)
 

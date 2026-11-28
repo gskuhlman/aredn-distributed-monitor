@@ -1480,7 +1480,14 @@ def set_scan_boundary(name, mode):
 # 'stored' (TODO #83): a retired or shelved node. Kept forever, not counted as
 # down (uptime, unreachable), no alerts for it (notify.is_suppressed), never
 # offered by Cleanup. Not an infrastructure tag: the Tag filter ignores it.
-NODE_TAGS = ('permanent', 'event', 'stored')
+# 'ssh': read over SSH (ssh_collect.targets) without being infrastructure;
+# node page "Read over SSH", admins only.
+NODE_TAGS = ('permanent', 'event', 'stored', 'ssh')
+
+
+def ssh_tagged_names():
+    with get_connection() as conn:
+        return {r[0].lower() for r in conn.execute("SELECT node_name FROM node_tags WHERE tag = 'ssh'")}
 
 
 def stored_node_names():

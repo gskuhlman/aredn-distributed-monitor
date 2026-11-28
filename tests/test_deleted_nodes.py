@@ -61,3 +61,15 @@ def test_delete_needs_an_admin(mesh):
     assert client.post('/api/nodes/delete/kf9mt-home-litebeam').status_code == 200
     assert deleted_nodes.get('kf9mt-home-litebeam')['deleted_by'] == 'admin'
     auth._failures.clear()
+
+
+def test_read_over_ssh_tag_adds_an_ssh_target(mesh):
+    import app as app_module
+    import ssh_collect
+    _node(mesh)
+    assert 'kf9mt-home-litebeam' not in ssh_collect.targets()
+    r = app_module.app.test_client().post('/api/nodes/tags/kf9mt-home-litebeam', json={'tag': 'ssh', 'enabled': True})
+    assert r.get_json()['is_ssh']
+    assert 'kf9mt-home-litebeam' in ssh_collect.targets()
+    database.set_node_tag('kf9mt-home-litebeam', 'ssh', False)
+    assert 'kf9mt-home-litebeam' not in ssh_collect.targets()

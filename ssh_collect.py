@@ -297,6 +297,7 @@ def keygen():
 
 def targets():
     names = set(database.get_infrastructure_nodes())
+    names.update(database.ssh_tagged_names())      # node page "Read over SSH"
     names.update(n.strip() for n in (config.SSH_NODES or '').split(',') if n.strip())
     return sorted(names)
 
@@ -837,7 +838,7 @@ def pull_logs(node, now=None):
         return {'node': node, 'ok': False, 'error': 'No SSH key yet.', 'error_kind': 'no_key'}
     if node not in targets():
         return {'node': node, 'ok': False, 'error_kind': 'not_target',
-                'error': 'This node is not read over SSH (only infrastructure nodes and SSH_NODES are).'}
+                'error': 'This node is not read over SSH (only infrastructure nodes, nodes ticked \"Read over SSH\" and SSH_NODES are).'}
     now = now or datetime.now()
     now_s = now.strftime(TS_FMT)
     with database.get_connection() as conn:

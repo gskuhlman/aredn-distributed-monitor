@@ -26,7 +26,7 @@ const NodePage = {
         document.getElementById('node-infrastructure-toggle')?.addEventListener('change', (event) => {
             this.setInfrastructure(event.target.checked);
         });
-        for (const tag of ['permanent', 'event', 'stored']) {
+        for (const tag of ['permanent', 'event', 'stored', 'ssh']) {
             document.getElementById(`node-${tag}-toggle`)?.addEventListener('change', (event) => {
                 this.setTag(tag, event.target.checked);
             });
@@ -42,7 +42,15 @@ const NodePage = {
         const btn = document.getElementById('node-delete');
         if (!btn) return;
         const s = typeof Auth !== 'undefined' ? await Auth.status() : null;
-        btn.hidden = !(s && s.is_admin && (s.logged_in || s.enabled === false));
+        const admin = !!(s && s.is_admin && (s.logged_in || s.enabled === false));
+        btn.hidden = !admin;
+        const ssh = document.getElementById('node-ssh-toggle');
+        if (ssh) {
+            ssh.disabled = !admin;
+            ssh.closest('label').title = admin
+                ? 'Read this radio over SSH every 15 minutes, like an infrastructure node (needs the monitor\'s key on the node)'
+                : 'Admins only: log in as an admin to change';
+        }
     },
 
     async deleteNode() {
@@ -62,6 +70,25 @@ const NodePage = {
             this.showToast('error', 'Delete failed', e.message);
         } finally {
             btn.disabled = false;
+        }
+    },
+
+    // Read the radio over SSH right away after "Read over SSH" is ticked.
+    async firstSshRead() {
+        this.setStatus('Reading over SSH...');
+        try {
+            const r = await fetch('/api/ssh/collect', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ node: this.nodeName, slow: true }) });
+            const d = await r.json().catch(() => ({}));
+            const res = (d.results || [])[0];
+            if (!r.ok || !res || !res.ok) {
+                const why = d.error || (res && (res.error + (res.hint ? ` (${res.hint})` : ''))) || `HTTP ${r.status}`;
+                this.showToast('error', 'SSH read failed', `${why}. It is retried with every SSH run.`);
+            } else {
+                this.showToast('success', 'Read over SSH', `${this.nodeName}: first read done`);
+            }
+        } finally {
+            this.setStatus('Loaded');
         }
     },
 
@@ -144,7 +171,7 @@ const NodePage = {
         if (boundarySelect) {
             boundarySelect.value = node.scan_boundary || '';
         }
-        for (const tag of ['permanent', 'event', 'stored']) {
+        for (const tag of ['permanent', 'event', 'stored', 'ssh']) {
             const tagToggle = document.getElementById(`node-${tag}-toggle`);
             if (tagToggle) tagToggle.checked = Boolean(node[`is_${tag}`]);
         }
@@ -269,8 +296,9 @@ const NodePage = {
                 this.data.node.is_event = result.is_event;
             }
             if (toggle) toggle.checked = result[`is_${tag}`];
-            const label = { permanent: 'Permanent', event: 'Event', stored: 'Stored' }[tag] || tag;
+            const label = { permanent: 'Permanent', event: 'Event', stored: 'Stored', ssh: 'Read over SSH' }[tag] || tag;
             this.showToast('success', enabled ? `Tagged ${label}` : `${label} Tag Removed`, this.nodeName);
+            if (tag === 'ssh' && enabled) this.firstSshRead();
         } catch (error) {
             if (toggle) toggle.checked = !enabled;
             this.showToast('error', 'Tag Update Failed', error.message);
