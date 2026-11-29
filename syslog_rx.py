@@ -11,12 +11,15 @@ Central syslog (TODO #85). Two sources, one store:
        (`Sun Nov  9 21:58:22 2026 daemon.info prog[pid]: msg`), imported
        after each run, so the log page has the infrastructure radios' logs
        without any node change.
-  commdeck  NM5PB's CommDeck collector (the server the W0GQ nodes send to):
-       `pull_commdeck()` reads its /api/ops/logs (newest 2000 lines, every
-       node; {timestamp ISO with offset, hostname, ip, message "prog[pid]:
-       msg"}) every COMMDECK_LOGS_MINUTES. It gives no level, so one is
-       guessed from the words (error / fail / out of memory -> err; down /
-       stale / not responding -> warning; else info).
+  commdeck  NM5PB's CommDeck collector (the server the W0GQ nodes send to),
+       read every COMMDECK_LOGS_MINUTES by `pull_commdeck()`:
+       api   the authenticated syslog API (COMMDECK_API_URL, bearer token and
+             its self-signed CA from COMMDECK_DIR): pages by `after_id`
+             (cursor kept in syslog_cursor, saved with the page it ends), up
+             to COMMDECK_MAX_PAGES x 2000 per run; the first run starts
+             COMMDECK_FIRST_HOURS back. Real severity, facility, program.
+       open  without a token: the dashboard's open /api/ops/logs (newest 2000
+             lines, no level, so one is guessed from the words).
 
 SQLite `syslog_messages` (received time, node time, node, sender IP,
 facility, severity 0-7, program, pid, message, source; a hash keeps re-imports
@@ -68,7 +71,7 @@ NUMBERS = re.compile(r'\d+')
 
 _tables_ready = False
 _state = {'running': False, 'received': 0, 'stored': 0, 'dropped': 0, 'last': None, 'error': None, 'started_at': None}
-_commdeck = {'last_pull': None, 'last_ok': None, 'fetched': 0, 'added': 0, 'error': None, 'oldest': None}
+_commdeck = {'mode': None, 'cursor': None, 'last_pull': None, 'last_ok': None, 'fetched': 0, 'added': 0, 'error': None, 'oldest': None}
 _buffer = []
 _lock = threading.Lock()
 
@@ -250,10 +253,109 @@ def parse_commdeck(entry, now=None):
             'message': msg.strip(), 'source': 'commdeck'}
 
 
+def _commdeck_secrets():
+    """(token, ca_path) for the authenticated API, or (None, None)."""
+    import glob
+    import os
+    token = config.COMMDECK_TOKEN
+    if not token:
+        try:
+            with open(os.path.join(config.COMMDECK_DIR, 'token')) as fh:
+                token = fh.read().strip()
+        except OSError:
+            token = ''
+    crts = sorted(glob.glob(os.path.join(config.COMMDECK_DIR, '*.crt')))
+    return (token, crts[0]) if token and crts else (None, None)
+
+
+def _utc_to_local(value):
+    try:
+        dt = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except (TypeError, ValueError):
+        return None
+    return (dt.astimezone().replace(tzinfo=None) if dt.tzinfo else dt).strftime(TS_FMT)
+
+
+def parse_api(entry, now=None):
+    """One authenticated-API record -> message dict."""
+    now = now or datetime.now()
+    host = (entry.get('hostname') or '').strip()
+    if not host:
+        return None
+    received = _utc_to_local(entry.get('received_at')) or now.strftime(TS_FMT)
+    pid = entry.get('pid')
+    pid = int(pid) if str(pid or '').isdigit() else None
+    sev = entry.get('severity')
+    return {'received_at': received, 'node_time': _utc_to_local(entry.get('timestamp')), 'host': host,
+            'ip': entry.get('ip') or entry.get('sender_ip'), 'facility': entry.get('facility'),
+            'severity': sev if isinstance(sev, int) and 0 <= sev <= 7 else None,
+            'program': entry.get('program') or None, 'pid': pid,
+            'message': (entry.get('message') or '').strip(), 'source': 'commdeck'}
+
+
+def _cursor(conn, name='commdeck', value=None):
+    conn.execute('CREATE TABLE IF NOT EXISTS syslog_cursor (name TEXT PRIMARY KEY, value INTEGER, updated_at TEXT)')
+    if value is None:
+        r = conn.execute('SELECT value FROM syslog_cursor WHERE name = ?', (name,)).fetchone()
+        return r[0] if r else None
+    conn.execute('INSERT INTO syslog_cursor (name, value, updated_at) VALUES (?, ?, ?) '
+                 'ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+                 (name, int(value), datetime.now().strftime(TS_FMT)))
+    return value
+
+
+def pull_commdeck_api(token, ca, now=None, session=None):
+    """Page the authenticated API from the saved cursor; returns rows added."""
+    now = now or datetime.now()
+    http = session or requests
+    ensure_tables()
+    with database.get_connection() as conn:
+        cursor = _cursor(conn)
+    added = fetched = 0
+    for _ in range(max(1, config.COMMDECK_MAX_PAGES)):
+        params = {'limit': 2000}
+        if cursor is None:
+            params['since'] = (now - timedelta(hours=config.COMMDECK_FIRST_HOURS)).astimezone().isoformat()
+        else:
+            params['after_id'] = cursor
+        r = http.get(f'{config.COMMDECK_API_URL}/api/ops/logs', params=params, timeout=(5, 60), verify=ca,
+                     headers={'Authorization': f'Bearer {token}'})
+        if r.status_code in (401, 403, 422, 503):
+            raise RuntimeError({401: 'token refused (401)', 403: 'host not allowed (403)',
+                                422: 'bad query (422)', 503: 'server not ready (503)'}[r.status_code])
+        r.raise_for_status()
+        page = r.json()
+        msgs = [m for m in (parse_api(e, now) for e in page.get('logs') or []) if m]
+        fetched += len(msgs)
+        latest = page.get('latest_id')
+        # The page and its cursor are saved together, so a crash replays (dedupe by hash), never skips.
+        with database.get_connection() as conn:
+            added += store(msgs, conn)
+            if latest is not None:
+                cursor = _cursor(conn, value=latest)
+        if not page.get('has_more'):
+            break
+    _commdeck.update(cursor=cursor, fetched=fetched, oldest=None)
+    return added
+
+
 def pull_commdeck(now=None, session=None):
     """Read CommDeck's newest log lines into the store; returns rows added."""
     now = now or datetime.now()
     _commdeck['last_pull'] = now.strftime(TS_FMT)
+    token, ca = _commdeck_secrets()
+    if token:
+        _commdeck['mode'] = 'api'
+        try:
+            added = pull_commdeck_api(token, ca, now, session)
+        except Exception as exc:
+            _commdeck['error'] = f'{type(exc).__name__}: {exc}'[:200].replace(token, '***')
+            logger.info('CommDeck API pull failed: %s', _commdeck['error'])
+            return 0
+        _commdeck.update(last_ok=now.strftime(TS_FMT), error=None)
+        _commdeck['added'] += added
+        return added
+    _commdeck['mode'] = 'open'
     try:
         r = (session or requests).get(f'{config.COMMDECK_URL}/api/ops/logs', timeout=(5, 30))
         r.raise_for_status()
@@ -445,7 +547,8 @@ def status():
     return dict(_state, enabled=config.SYSLOG_ENABLED, port=config.SYSLOG_PORT, host=config.SYSLOG_HOST,
                 total=total, newest=newest, nodes=nodes, chips=CHIP_LABELS, severities=list(SEVERITIES),
                 retention_days=config.SYSLOG_RETENTION_DAYS,
-                commdeck=dict(_commdeck, url=config.COMMDECK_URL, minutes=config.COMMDECK_LOGS_MINUTES))
+                commdeck=dict(_commdeck, url=config.COMMDECK_API_URL if _commdeck.get('mode') == 'api' else config.COMMDECK_URL,
+                              minutes=config.COMMDECK_LOGS_MINUTES))
 
 
 def cleanup(now=None):

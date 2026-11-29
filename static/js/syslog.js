@@ -69,7 +69,8 @@ const NodeLogs = {
             const cd = s.commdeck || {};
             el.innerHTML += !cd.minutes ? ' NM5PB CommDeck pull off.'
                 : cd.error ? ` NM5PB CommDeck pull failing: ${R7.esc(cd.error)}.`
-                : cd.last_ok ? ` Reading NM5PB's CommDeck collector every ${R7.esc(cd.minutes)} min (last ${R7.esc(cd.last_ok.slice(11, 16))}, ${R7.esc(cd.fetched)} lines back to ${R7.esc((cd.oldest || '').slice(5, 16))}).`
+                : cd.last_ok && cd.mode === 'api' ? ` Reading NM5PB's CommDeck syslog API every ${R7.esc(cd.minutes)} min (last ${R7.esc(cd.last_ok.slice(11, 16))}, ${R7.esc(cd.fetched)} new records, cursor ${R7.esc(cd.cursor ?? '-')}).`
+                : cd.last_ok ? ` Reading NM5PB's CommDeck open feed every ${R7.esc(cd.minutes)} min (last ${R7.esc(cd.last_ok.slice(11, 16))}, ${R7.esc(cd.fetched)} lines back to ${R7.esc((cd.oldest || '').slice(5, 16))}; no API token yet).`
                 : ` NM5PB CommDeck pull starting.`;
             el.innerHTML += ` Infrastructure radios' logread snapshots over SSH too · ${s.total} messages stored, kept ${s.retention_days} days`;
         } catch (e) { el.textContent = e.message; }

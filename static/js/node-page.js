@@ -421,6 +421,7 @@ const NodePage = {
             // Fit to the radio and cable neighbours; far tunnel ends would zoom the map out to the state.
             if (kind !== 'tunnel') fit.push(p);
         }
+        this.drawBeam(node, here);
         L.circleMarker(here, { radius: 8, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 })
             .bindTooltip(this.escapeHtml(node.name || this.nodeName)).addTo(this.miniLinks);
         if (firstDraw) {
@@ -434,12 +435,48 @@ const NodePage = {
             requestAnimationFrame(() => setTimeout(fitNow, 60));
         }
         const parts = [`${lat.toFixed(5)}, ${lon.toFixed(5)}`];
+        if (Number.isFinite(parseFloat(node.antenna_azimuth))) {
+            const bw = parseFloat(node.antenna_beamwidth);
+            parts.push(bw >= 300 ? 'omni antenna' : `aimed ${Math.round(node.antenna_azimuth)}°`);
+        }
         const kinds = [['rf', 'RF'], ['dtd', 'DtD'], ['tunnel', 'tunnel']].filter(([k]) => counts[k])
             .map(([k, label]) => `${counts[k]} ${label}`);
         if (kinds.length) parts.push(kinds.join(', '));
         if (sameSite) parts.push(`${sameSite} at the same spot`);
         if (unplaced) parts.push(`${unplaced} with no location`);
         document.getElementById('node-map-note').textContent = parts.join(' · ');
+    },
+
+    /** Antenna direction: a wedge as wide as the beamwidth (a narrow pointer
+     * when it isn't set), a fixed size on screen, redrawn after each zoom. */
+    drawBeam(node, here) {
+        const az = parseFloat(node.antenna_azimuth);
+        const bw = parseFloat(node.antenna_beamwidth);
+        if (!this.miniBeam) {
+            this.miniBeam = L.layerGroup().addTo(this.miniMap);
+            this.miniMap.on('zoomend', () => this.miniBeamDraw && this.miniBeamDraw());
+        }
+        this.miniBeamDraw = null;
+        this.miniBeam.clearLayers();
+        if (!Number.isFinite(az) || (Number.isFinite(bw) && bw >= 300)) return;
+        const width = Number.isFinite(bw) && bw > 0 ? bw : 8;
+        const tip = `Antenna azimuth ${Math.round(az)}°` + (Number.isFinite(bw) && bw > 0 ? `, beamwidth ${Math.round(bw)}°` : '')
+            + (node.antenna_elevation != null ? `, tilt ${this.escapeHtml(node.antenna_elevation)}°` : '');
+        this.miniBeamDraw = () => {
+            this.miniBeam.clearLayers();
+            const c = this.miniMap.latLngToLayerPoint(here);
+            const r = 70;                                    // pixels
+            const at = (deg, len) => {
+                const a = deg * Math.PI / 180;               // compass bearing: 0 = north, clockwise
+                return this.miniMap.layerPointToLatLng(L.point(c.x + len * Math.sin(a), c.y - len * Math.cos(a)));
+            };
+            const pts = [here];
+            for (let d = az - width / 2; d <= az + width / 2 + 0.001; d += Math.max(1, width / 16)) pts.push(at(d, r));
+            L.polygon(pts, { color: '#2563eb', weight: 1, fillColor: '#3b82f6', fillOpacity: 0.18, interactive: true })
+                .bindTooltip(tip, { sticky: true }).addTo(this.miniBeam);
+            L.polyline([here, at(az, r + 12)], { color: '#1d4ed8', weight: 2, interactive: false }).addTo(this.miniBeam);
+        };
+        this.miniBeamDraw();
     },
 
     mapLinkKind(type) {

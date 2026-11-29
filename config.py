@@ -432,6 +432,15 @@ SYSLOG_PULL_MINUTES = env_int("SYSLOG_PULL_MINUTES", 15)
 # COMMDECK_LOGS_MINUTES into the Node Logs store (source 'commdeck'); 0 = off.
 COMMDECK_URL = os.environ.get("COMMDECK_URL", "http://meshnoc-nm5pb-lin01.local.mesh").rstrip("/")
 COMMDECK_LOGS_MINUTES = env_int("COMMDECK_LOGS_MINUTES", 5)
+# The authenticated CommDeck syslog API (cursor paging, real levels, every
+# record): used when a token and the CA certificate are present in
+# COMMDECK_DIR (default <data folder>/commdeck: `token`, and any `*.crt`),
+# else the open dashboard feed above. COMMDECK_TOKEN overrides the token file.
+COMMDECK_API_URL = os.environ.get("COMMDECK_API_URL", "https://10.246.137.98:5110").rstrip("/")
+COMMDECK_DIR = os.environ.get("COMMDECK_DIR", os.path.join(os.path.dirname(os.path.abspath(DATABASE_PATH)), "commdeck"))
+COMMDECK_TOKEN = os.environ.get("COMMDECK_TOKEN", "")
+COMMDECK_FIRST_HOURS = env_int("COMMDECK_FIRST_HOURS", 48)   # history read on the first API pull
+COMMDECK_MAX_PAGES = env_int("COMMDECK_MAX_PAGES", 25)       # pages of 2000 per run
 # Time zone labels (local_time.py): every stored and shown time is this PC's local time.
 TIME_ZONE_NAME = os.environ.get("TIME_ZONE_NAME", "Central")
 TIME_ZONE_ABBRS = tuple((os.environ.get("TIME_ZONE_ABBRS") or "CST,CDT").split(",")[:2])
