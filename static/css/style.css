@@ -2351,7 +2351,8 @@ tr.notify-log-suppressed td { color: #95a5a6; }
 
 /* ---- Power advisor (#11, power-advisor.js, node page) ---- */
 .node-qrz { font-size: 0.5em; font-weight: normal; margin-left: 6px; }
-.node-qrz a { color: inherit; opacity: 0.8; }
+.node-qrz a { color: #fff; background: rgba(255, 255, 255, 0.18); padding: 1px 7px; border-radius: 8px; text-decoration: none; white-space: nowrap; }
+.node-qrz a:hover { background: rgba(255, 255, 255, 0.32); }
 .pa-howto { margin: 4px 0 10px; font-size: 13px; }
 .pa-howto summary { cursor: pointer; font-weight: 600; }
 .pa-howto ol { margin: 6px 0 0 18px; padding: 0; }
