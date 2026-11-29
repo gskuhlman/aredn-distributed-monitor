@@ -498,9 +498,59 @@ def run_iperf_test(target_ip, duration=5, bandwidth_limit='10M',
     Returns:
         dict with {tx_mbps, rx_mbps} or None on failure
     """
+    _iperf_local.error = None
     if not target_ip:
+        _iperf_local.error = 'no target address'
         return None
+    result = _run_iperf_once(target_ip, source_node_ip, source_node_name, target_node_name)
+    if result is None and _iperf_local.error == 'server busy':
+        # A stuck iperf3 on the server (an earlier test that never ended) makes
+        # AREDN answer BUSY forever; kill=1 is AREDN's own reset: the server
+        # kills its iperf3 processes and starts a fresh one.
+        logger.warning("iperf server %s busy; retrying once with kill=1", target_node_name or target_ip)
+        result = _run_iperf_once(target_ip, source_node_ip, source_node_name, target_node_name, kill=True)
+        if result is None and _iperf_local.error:
+            _iperf_local.error += ' (still after kill=1 retry)'
+        elif result is not None:
+            result['note'] = 'server was busy; cleared with kill=1'
+    return result
 
+
+_iperf_local = threading.local()
+
+IPERF_ERRORS = (  # AREDN /cgi-bin/iperf page titles and texts -> short reason
+    ('server is busy', 'server busy'),
+    ('server busy', 'server busy'),
+    ('server is disabled', 'server has iperf disabled'),
+    ('iperf is disabled', 'client has iperf disabled'),
+    ('no such server', 'server name not found by client'),
+    ('failed to call remote server', 'client could not reach server'),
+    ('iperf server error', 'server error'),
+    ('failed to start', 'server failed to start iperf3'),
+    ('iperf client failed', 'client failed to start iperf3'),
+    ('unable to connect', 'unable to connect'),
+    ('unknown error', 'no answer from server'),
+    ('server error', 'server error'),
+)
+
+
+def last_iperf_error():
+    """Reason the last run_iperf_test() in this thread failed (None if it worked)."""
+    return getattr(_iperf_local, 'error', None)
+
+
+def iperf_error_reason(output):
+    """Short reason from an AREDN iperf page, or None when it has no known error."""
+    lowered = (output or '').lower()
+    for needle, reason in IPERF_ERRORS:
+        if needle in lowered:
+            return reason
+    return None
+
+
+def _run_iperf_once(target_ip, source_node_ip=None, source_node_name=None, target_node_name=None, kill=False):
+    _iperf_local.error = None
+    source_host = server = '?'
     try:
         # Get the starting node URL from settings
         starting_node = database.get_setting('starting_node', config.STARTING_NODE)
@@ -520,7 +570,9 @@ def run_iperf_test(target_ip, duration=5, bandwidth_limit='10M',
 
         # Use AREDN's built-in iperf API
         # Format: http://<client_node>/cgi-bin/iperf?server=<server_node>&protocol=tcp
-        query = urlencode({'server': server, 'protocol': 'tcp'})
+        params = {'kill': 1} if kill else {}
+        params.update(server=server, protocol='tcp')
+        query = urlencode(params)
         iperf_url = f"http://{source_host}/cgi-bin/iperf?{query}"
 
         logger.info(f"Running iperf test via AREDN API: {source_host} -> {server}")
@@ -530,6 +582,7 @@ def run_iperf_test(target_ip, duration=5, bandwidth_limit='10M',
         if response.status_code != 200:
             logger.warning("AREDN iperf API returned status %s (%s -> %s)",
                            response.status_code, source_host, server)
+            _iperf_local.error = f'client web page HTTP {response.status_code}'
             return None
 
         # Parse the HTML response to extract throughput
@@ -537,10 +590,11 @@ def run_iperf_test(target_ip, duration=5, bandwidth_limit='10M',
         output = response.text
 
         # Check for error
-        lowered = output.lower()
-        if 'server error' in lowered or 'no such server' in lowered or 'unable to connect' in lowered:
+        reason = None if re.search(r'bits/sec', output) else iperf_error_reason(output)
+        if reason:
             detail = ' '.join(re.sub(r'<[^>]+>', ' ', output).split())[:200]
             logger.warning("AREDN iperf failed (%s -> %s): %s", source_host, server, detail)
+            _iperf_local.error = reason
             return None
 
         # Parse iperf output to extract throughput
@@ -582,16 +636,21 @@ def run_iperf_test(target_ip, duration=5, bandwidth_limit='10M',
             }
 
         logger.warning("Could not parse iperf output from AREDN API (%s -> %s)", source_host, server)
+        text = ' '.join(re.sub(r'<[^>]+>', ' ', output).split())
+        _iperf_local.error = 'no result in output' + (f': {text[:80]}' if text else '')
         return None
 
     except requests.Timeout:
         logger.warning("AREDN iperf API timeout (%s -> %s)", source_host, server)
+        _iperf_local.error = 'client web page timed out'
         return None
     except requests.RequestException as e:
         logger.error(f"AREDN iperf API request error: {e}")
+        _iperf_local.error = f'could not reach client: {type(e).__name__}'
         return None
     except Exception as e:
         logger.error(f"iperf error for {target_ip}: {e}")
+        _iperf_local.error = f'error: {e}'[:120]
         return None
 
 

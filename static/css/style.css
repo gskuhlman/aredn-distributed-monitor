@@ -2350,6 +2350,13 @@ tr.notify-log-suppressed td { color: #95a5a6; }
 .air-matrix td.air-self { color: #bdc3c7; }
 
 /* ---- Power advisor (#11, power-advisor.js, node page) ---- */
+.node-qrz { font-size: 0.5em; font-weight: normal; margin-left: 6px; }
+.node-qrz a { color: inherit; opacity: 0.8; }
+.pa-howto { margin: 4px 0 10px; font-size: 13px; }
+.pa-howto summary { cursor: pointer; font-weight: 600; }
+.pa-howto ol { margin: 6px 0 0 18px; padding: 0; }
+.pa-howto li { margin: 3px 0; }
+.pa-action { padding: 6px 10px; border-left: 3px solid #2e86c1; background: rgba(46, 134, 193, 0.08); margin: 6px 0 10px; }
 .pa-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 6px 0 10px; }
 .pa-controls input[type="range"] { width: 220px; vertical-align: middle; }
 .pa-chart-wrap { position: relative; height: 240px; margin: 10px 0; }

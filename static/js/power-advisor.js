@@ -65,7 +65,9 @@ const PowerAdvisor = {
                 heard here at SNR ${this.esc(a.snr_at_us)} dB${a.signal_at_us != null ? `, ${this.esc(a.signal_at_us)} dBm` : ''}
                 ${a.target_cut_db ? ` · about ${this.esc(a.target_cut_db)} dB above the 30 dB target` : ''}</li>`).join('');
             el.innerHTML = `<p class="node-warning">${this.esc(d.reason)}</p>
-                ${alts ? `<p>Neighbours this radio hears (their power can be cut instead):</p><ul class="diag-evidence">${alts}</ul>` : ''}`;
+                ${alts ? `<p>To fix a loud client on this sector, open that client's page below. Its power advisor starts
+                    at the cut that brings it to about ${this.esc(d.thresholds.target_snr)} dB here.</p>
+                    <ul class="diag-evidence">${alts}</ul>` : ''}`;
             return;
         }
         if (!d.curve?.length) {
@@ -94,7 +96,29 @@ const PowerAdvisor = {
             document.getElementById('pa-cut').addEventListener('input', e => this.onSlide(e.target.value));
             this.renderChart();
         }
-        document.getElementById('pa-body').innerHTML = this.renderTable() + this.renderNearFar();
+        document.getElementById('pa-body').innerHTML = this.renderAction() + this.renderTable() + this.renderNearFar();
+    },
+
+    /** The one thing to do for the chosen cut, in words. */
+    renderAction() {
+        const d = this.data;
+        const cut = Number(d.cut_db) || 0;
+        const counts = { ok: 0, marginal: 0, lost: 0 };
+        (d.neighbours || []).forEach(n => { if (n.intended && counts[n.status] != null) counts[n.status] += 1; });
+        if (!cut) {
+            return `<p class="pa-action">No cut chosen. ${this.base.suggested_cut_db
+                ? 'Move the slider to see what a lower power would do.'
+                : 'At least one intended peer is already below "ok", so this radio has no power to spare. Don\'t lower it.'}</p>`;
+        }
+        const tx = d.tx_power_dbm;
+        const setTo = tx != null
+            ? `set <em>Transmit power</em> on ${this.esc(d.node)} from ${this.esc(tx)} dBm to <strong>${this.esc(Math.max(1, Math.round(tx - cut)))} dBm</strong>`
+            : `lower <em>Transmit power</em> on ${this.esc(d.node)} by <strong>${this.esc(cut)} dB</strong> from its current setting
+               (this radio doesn't report its power, so read it on the node first)`;
+        const verdict = counts.lost ? `<strong>${counts.lost} intended peer(s) would be lost</strong>, so choose a smaller cut.`
+            : counts.marginal ? `${counts.marginal} intended peer(s) would be marginal. That's workable, but smaller is safer.`
+            : 'Every intended peer stays ok.';
+        return `<p class="pa-action">To make this ${this.esc(cut)} dB cut: ${setTo}. ${verdict}</p>`;
     },
 
     renderTable() {

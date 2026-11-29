@@ -163,7 +163,10 @@ const NodePage = {
 
     render() {
         const node = this.data.node;
-        document.getElementById('node-page-title').textContent = node.name;
+        const title = document.getElementById('node-page-title');
+        title.textContent = node.name;
+        const qrz = this.qrzLink(node.name);
+        if (qrz) title.insertAdjacentHTML('beforeend', ` <small class="node-qrz">${qrz}</small>`);
         const scanButton = document.getElementById('node-scan-now');
         if (scanButton && node.is_link_only) {
             scanButton.disabled = true;
@@ -486,6 +489,15 @@ const NodePage = {
         return 'rf';
     },
 
+    /** QRZ lookup for the callsign that starts a node name (kf0jcl-qth-... -> KF0JCL), or ''. */
+    qrzLink(name) {
+        const call = String(name || '').split('-')[0];
+        if (!/^[a-z\d]{1,3}\d[a-z]{1,4}$/i.test(call)) return '';
+        const c = call.toUpperCase();
+        return `<a href="https://www.qrz.com/db/${encodeURIComponent(c)}" target="_blank" rel="noopener"
+            title="Look up ${this.escapeHtml(c)} on QRZ.com">QRZ ${this.escapeHtml(c)}</a>`;
+    },
+
     renderSummary() {
         const node = this.data.node;
         // Old clock reading (over 30 min): read it again once, in the background.
@@ -497,7 +509,7 @@ const NodePage = {
         }
         document.getElementById('node-summary').innerHTML = `
             <table class="info-table">
-                <tr><td>Name:</td><td>${this.escapeHtml(node.name)}</td></tr>
+                <tr><td>Name:</td><td>${this.escapeHtml(node.name)}${this.qrzLink(node.name) ? ` · ${this.qrzLink(node.name)}` : ''}</td></tr>
                 <tr><td>IP:</td><td>${this.renderIps(node.ip, this.data.mesh_ip)}</td></tr>
                 <tr><td>Model:</td><td>${this.escapeHtml(node.model || 'Unknown')}</td></tr>
                 <tr><td>Firmware:</td><td>${this.escapeHtml(node.firmware_version || 'Unknown')}</td></tr>
@@ -875,10 +887,29 @@ const NodePage = {
             ? services.map(s => this.escapeHtml(s.name)).join(', ') : '<p>No services recorded for this node.</p>';
     },
 
+    chartHours: 24,
+
+    /** 1H / 6H / 12H / 24H over the 24 h the page loads (as the Nodes list's old Details panel had). */
+    bindChartHours() {
+        const box = document.getElementById('np-chart-hours');
+        if (!box || box.dataset.bound) return;
+        box.dataset.bound = '1';
+        box.addEventListener('click', e => {
+            const btn = e.target.closest('[data-hours]');
+            if (!btn) return;
+            this.chartHours = Number(btn.dataset.hours) || 24;
+            box.querySelectorAll('.time-btn').forEach(b => b.classList.toggle('active', b === btn));
+            this.renderCharts();
+        });
+    },
+
     renderCharts() {
         this.initCharts();
-        const qualityHistory = this.data.quality_history || [];
-        const pingHistory = this.data.ping_history || [];
+        this.bindChartHours();
+        const since = Date.now() - this.chartHours * 3600e3;
+        const recent = rows => rows.filter(row => { const t = new Date(row.timestamp).getTime(); return isNaN(t) || t >= since; });
+        const qualityHistory = recent(this.data.quality_history || []);
+        const pingHistory = recent(this.data.ping_history || []);
 
         const quality = qualityHistory
             .filter(row => row.quality !== null)

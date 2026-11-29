@@ -457,64 +457,7 @@
                     </div>
 
                     <!-- Node Detail Panel (inline within nodes view) -->
-                    <div id="node-detail-panel" class="node-detail-panel hidden">
-                        <div class="node-detail-header">
-                            <h2 id="node-detail-title">Node Details</h2>
-                            <button id="close-node-detail" class="btn-close">×</button>
-                        </div>
-                        <div class="node-detail-tabs">
-                            <button class="node-tab-btn active" data-node-tab="overview">Overview</button>
-                            <button class="node-tab-btn" data-node-tab="quality-history">Quality History</button>
-                            <button class="node-tab-btn" data-node-tab="ping-history">Ping History</button>
-                            <button class="node-tab-btn" data-node-tab="connectivity">Connectivity Log</button>
-                        </div>
-                        <div class="node-detail-content">
-                            <!-- Overview -->
-                            <div id="node-tab-overview" class="node-tab-content active">
-                                <div id="node-overview-content"></div>
-                            </div>
-                            <!-- Quality/SNR History -->
-                            <div id="node-tab-quality-history" class="node-tab-content">
-                                <div class="node-chart-controls">
-                                    <div class="time-range-selector">
-                                        <button class="time-btn" data-hours="1">1H</button>
-                                        <button class="time-btn" data-hours="6">6H</button>
-                                        <button class="time-btn" data-hours="12">12H</button>
-                                        <button class="time-btn active" data-hours="24">24H</button>
-                                    </div>
-                                </div>
-                                <div class="node-charts-grid">
-                                    <div class="chart-card">
-                                        <h4>Link Quality (%)</h4>
-                                        <canvas id="node-quality-chart"></canvas>
-                                    </div>
-                                    <div class="chart-card">
-                                        <h4>SNR (dB)</h4>
-                                        <canvas id="node-snr-chart"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- Ping History -->
-                            <div id="node-tab-ping-history" class="node-tab-content">
-                                <div class="node-chart-controls">
-                                    <div class="time-range-selector">
-                                        <button class="time-btn" data-hours="1">1H</button>
-                                        <button class="time-btn" data-hours="6">6H</button>
-                                        <button class="time-btn" data-hours="12">12H</button>
-                                        <button class="time-btn active" data-hours="24">24H</button>
-                                    </div>
-                                </div>
-                                <div class="chart-card">
-                                    <h4>Ping Latency (ms)</h4>
-                                    <canvas id="node-ping-chart"></canvas>
-                                </div>
-                            </div>
-                            <!-- Connectivity Log -->
-                            <div id="node-tab-connectivity" class="node-tab-content">
-                                <div id="node-connectivity-content" class="connectivity-log"></div>
-                            </div>
-                        </div>
-                    </div>
+
                 </div>
             </div>
 

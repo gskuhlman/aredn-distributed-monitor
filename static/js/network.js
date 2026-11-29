@@ -1699,6 +1699,7 @@ const EVENT_ICONS = {
     'radio_reconnects_cleared': { icon: '&#128279;', label: 'Reconnects Stopped', class: 'event-success' },
     'radio_interference': { icon: '&#128246;', label: 'Airtime Used by Others', class: 'event-warning' },
     'radio_interference_cleared': { icon: '&#128246;', label: 'Airtime Normal', class: 'event-success' },
+    'iperf_one_way_failing': { icon: '&#8646;', label: 'iPerf Failing One Way', class: 'event-warning' },
     'radio_rx_errors': { icon: '&#9888;', label: 'Receive Errors', class: 'event-warning' },
     'radio_rx_errors_cleared': { icon: '&#9888;', label: 'Receive Errors Normal', class: 'event-success' },
     'radio_fw_crash': { icon: '&#128165;', label: 'Radio Firmware Crash', class: 'event-warning' },

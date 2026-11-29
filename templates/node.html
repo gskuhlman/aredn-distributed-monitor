@@ -132,6 +132,12 @@
             <section class="node-page-section" data-group="links">
                 <h2>Recent Link Metrics <label class="header-checkbox wx-inline" title="Overlay NWS rain, temperature and wind on the quality and SNR charts">
                     <input type="checkbox" id="np-weather-toggle"> Weather</label></h2>
+                <div class="time-range-selector" id="np-chart-hours" title="How far back the four charts go">
+                    <button type="button" class="time-btn" data-hours="1">1H</button>
+                    <button type="button" class="time-btn" data-hours="6">6H</button>
+                    <button type="button" class="time-btn" data-hours="12">12H</button>
+                    <button type="button" class="time-btn active" data-hours="24">24H</button>
+                </div>
                 <div class="node-page-charts">
                     <div class="chart-card">
                         <h4>Link Quality (%)</h4>
@@ -195,8 +201,28 @@
 
             <section class="node-page-section" data-group="radio" id="power-advisor">
                 <h2>Power Advisor</h2>
-                <p class="health-footnote">Predicts what every RF neighbour would hear from this radio after a TX power cut
-                    (its SNR drops by the cut; noise doesn't change). Nothing is sent to the radio. Infrastructure radios are never cut.</p>
+                <p class="health-footnote">Use this when a radio is too loud: a client close to a tower sector that
+                    drowns out the sector's farther clients (near-far), or a link with far more SNR than it needs. It predicts what
+                    every RF neighbour would hear from this radio after a TX power cut (each one's SNR drops by the cut; noise
+                    doesn't change). Nothing is sent to the radio: the change is made by hand on the node. Infrastructure
+                    (tower) radios are never cut; open the client's page instead.</p>
+                <details class="pa-howto" open>
+                    <summary>How to use it</summary>
+                    <ol>
+                        <li><strong>Pick a cut.</strong> The slider starts at the largest safe cut. Every neighbour row stays green
+                            ("ok") up to that cut. The <em>comfortable</em> cut is gentler: it leaves the weakest intended peer near
+                            30 dB SNR. Start there if you're unsure.</li>
+                        <li><strong>Check the table.</strong> Every row should stay <em>ok</em>. A <em>marginal</em> row may slow
+                            down on a bad day. A <em>lost</em> row means AREDN would block that link. Rows marked "not an
+                            intended peer" are radios that only overhear this one, and losing them is usually fine.</li>
+                        <li><strong>Make the change on the radio.</strong> Ask the node's owner, or log in to the node's own web page,
+                            open its radio settings and lower <em>Transmit power</em> by the cut, to the dBm shown under the
+                            slider. Lower it in steps of no more than 3&ndash;6 dB, waiting a few minutes after each one.</li>
+                        <li><strong>Check the result.</strong> After about 30 minutes, reload this page. The "SNR now" column
+                            should have dropped by about the cut, and the link should still show on RF Stats. The app also logs it
+                            on the Changes tab as a "Likely TX power change". If a link got worse, put the power back.</li>
+                    </ol>
+                </details>
                 <div id="pa-panel"><p class="loading">Loading...</p></div>
             </section>
 

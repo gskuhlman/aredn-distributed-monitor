@@ -480,3 +480,10 @@ Infrastructure nodes (towers/high sites, marked like Selected nodes) appear as a
 - **CommDeck log pull** (`syslog_rx.pull_commdeck`, job `commdeck_logs`): reads NM5PB's `COMMDECK_URL/api/ops/logs` every `COMMDECK_LOGS_MINUTES` (0 = off). No login; entries have no level, `guess_severity` picks err/warning/info. Same dedupe hash as SSH logread, so a line from both sources is stored once.
 - **CommDeck syslog API** (authenticated): when `COMMDECK_DIR` (default `<data>/commdeck`, i.e. `~/aredn-monitor-data/commdeck`) holds `token` and a `*.crt` (NM5PB's self-signed CA), `pull_commdeck` pages `COMMDECK_API_URL/api/ops/logs` by `after_id` (cursor in `syslog_cursor`, saved in the same transaction as the page). Never commit the token; errors mask it.
 - **Node page mini map**: `renderMap` draws peer links from `peer_positions` (`/api/nodes/full`) and `drawBeam` the antenna azimuth/beamwidth wedge (fixed 70 px, redrawn on zoom).
+
+- iPerf failures carry a reason: `rf_stats.last_iperf_error()` (thread-local, set by `run_iperf_test`) is
+  stored by `capacity.record` in `iperf_results.error`. A 'server busy' answer is retried once with AREDN's
+  `kill=1` (the server node kills its iperf3 processes). `capacity._check_one_way` logs
+  `iperf_one_way_failing` after 3 failures in a row one way while the reverse works.
+- The Nodes list has no inline Details panel any more: the node name links to /nodes/<name>; QRZ lookup is
+  on the node page (`NodePage.qrzLink`).

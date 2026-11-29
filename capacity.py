@@ -103,8 +103,16 @@ def _now():
     return datetime.now()
 
 
+ONE_WAY_FAILS = 3   # this many failures in a row one way, while the other way works -> warning
+
+
 def record(source, target, result, kind='queue', error=None):
-    """Log one iPerf attempt (result None = failed)."""
+    """Log one iPerf attempt (result None = failed). A failure's reason comes from
+    `error`, else what rf_stats.run_iperf_test() saw in this thread (e.g. 'server
+    busy'). Then checks for a link whose test fails one way only (_check_one_way)."""
+    if not result and not error:
+        import rf_stats  # local import: rf_stats imports capacity lazily too
+        error = rf_stats.last_iperf_error()
     try:
         ensure_tables()
         with database.get_connection() as conn:
@@ -120,8 +128,37 @@ def record(source, target, result, kind='queue', error=None):
                           (result or {}).get('tx_mbps'), None if result else (error or 'failed'),
                           link['quality'] if link else None, link['snr'] if link else None,
                           rate['tx_bitrate'] if rate else None))
+        _check_one_way(source, target, bool(result), error)
     except Exception as exc:  # never break an iPerf caller over bookkeeping
         logger.error('capacity.record failed: %s', exc)
+
+
+def _check_one_way(source, target, ok, error):
+    """Warn once when source -> target has failed ONE_WAY_FAILS times in a row
+    while target -> source's latest test (last 24 h) worked: the link is fine,
+    the test is broken one way (a stuck iperf3 on one end answers 'busy')."""
+    if ok:
+        return
+    with database.get_connection() as conn:
+        last = conn.execute('SELECT ok FROM iperf_results WHERE source = ? AND target = ? '
+                            'ORDER BY id DESC LIMIT ?', (source, target, ONE_WAY_FAILS + 1)).fetchall()
+        fails = 0
+        for row in last:
+            if row['ok']:
+                break
+            fails += 1
+        if fails != ONE_WAY_FAILS:  # only on the failure that reaches the limit
+            return
+        since = (_now() - timedelta(hours=24)).strftime(TS_FMT)
+        back = conn.execute('SELECT ok, mbps FROM iperf_results WHERE source = ? AND target = ? '
+                            'AND timestamp >= ? ORDER BY id DESC LIMIT 1', (target, source, since)).fetchone()
+    if not back or not back['ok']:
+        return
+    database.log_event(
+        'iperf_one_way_failing', source,
+        f'iPerf {source} -> {target} failed {ONE_WAY_FAILS} times in a row ({error or "no reason given"}) '
+        f'while {target} -> {source} works ({back["mbps"]} Mbps): the test is broken that way, not the link. '
+        f'"server busy" means a stuck iperf3 on {target}; rebooting {target} clears it.', 'warning')
 
 
 def cleanup(days=None):

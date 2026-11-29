@@ -67,6 +67,8 @@ EVENT_TYPES = [
     'mcs_drop', 'mcs_restored', 'link_alert', 'link_alert_cleared',
     # Infrastructure links far below their potential (link_potential.py)
     'link_underperforming', 'link_underperforming_cleared',
+    # iPerf test broken one way only (capacity._check_one_way)
+    'iperf_one_way_failing',
     # Antenna chain / stream alarms from SSH radio details (ssh_collect.py)
     'radio_chain_alarm', 'radio_chain_cleared',
     # More SSH radio health alarms (ssh_health.py)

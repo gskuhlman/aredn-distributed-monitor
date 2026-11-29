@@ -531,6 +531,16 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 - [x] 135. **Mesh and LAN address on the node page; slower clock reads allowed.** `/api/nodes/full` adds
       `mesh_ip` (`database.mesh_ip`: neighbours' canonical IP, else the mesh host list), shown beside
       the stored LAN (br-lan) address. Clock reads wait up to 30 s (`node_clock.FETCH_TIMEOUT`).
+- [x] 136. **iPerf failure reasons, busy-server retry, one-way warning; power advisor how-to; Nodes list
+      opens the node page.** `rf_stats.run_iperf_test` keeps the node's reason (`last_iperf_error()`: 'server
+      busy', 'client web page timed out', ...) and `capacity.record` stores it in `iperf_results.error`
+      instead of 'failed'. A BUSY server (a stuck iperf3 left by a test that never ended: EOC -> MMC failed
+      from 2026-11-23 to 11-29 that way) gets one retry with AREDN's `kill=1`. Three failures in a row one
+      way while the other way works log `iperf_one_way_failing` (warning, once per streak). Power Advisor:
+      a How-to-use list and a "To make this cut: set Transmit power to N dBm" line that follows the slider.
+      Nodes list: the Details button and inline panel are gone (the node page has everything, plus a
+      1H/6H/12H/24H range on its charts); the node name opens /nodes/<name>, whose title and Name row
+      carry the QRZ lookup.
 
 ## Pending radio work (outside the app)
 

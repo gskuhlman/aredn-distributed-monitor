@@ -1,15 +1,13 @@
 /**
  * AREDN Network Monitor - Nodes Database Module
- * Displays all nodes ever scanned with detailed history and management
+ * Displays all nodes ever scanned. The node name opens its full page
+ * (/nodes/<name>), which has the callsign's QRZ lookup.
  */
 
 const NodesModule = {
     nodes: [],
     filteredNodes: [],
     networkData: { nodes: [], edges: [] },
-    selectedNode: null,
-    charts: {},
-    timeRangeHours: 24,
     initialized: false,
 
     init() {
@@ -24,7 +22,6 @@ const NodesModule = {
         const statusFilter = document.getElementById('nodes-status-filter');
         const typeFilter = document.getElementById('nodes-type-filter');
         const sortSelect = document.getElementById('nodes-sort');
-        const closeDetail = document.getElementById('close-node-detail');
 
         if (searchInput) {
             // Global search's callsign result: /?nodes-search=<call>#/nodes
@@ -43,40 +40,6 @@ const NodesModule = {
         if (sortSelect) {
             sortSelect.addEventListener('change', () => this.filterNodes());
         }
-        if (closeDetail) {
-            closeDetail.addEventListener('click', () => this.closeDetailPanel());
-        }
-
-        // Node detail tabs
-        document.querySelectorAll('.node-tab-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const tab = e.target.dataset.nodeTab;
-                this.switchNodeTab(tab);
-            });
-        });
-
-        // Time range buttons in node detail
-        document.querySelectorAll('#node-detail-panel .time-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const hours = parseInt(e.target.dataset.hours);
-                this.timeRangeHours = hours;
-
-                // Update active state
-                const parent = e.target.parentElement;
-                parent.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
-                e.target.classList.add('active');
-
-                // Reload active tab's data
-                const activeTab = document.querySelector('.node-tab-content.active');
-                if (activeTab) {
-                    if (activeTab.id === 'node-tab-quality-history') {
-                        this.loadQualityHistory();
-                    } else if (activeTab.id === 'node-tab-ping-history') {
-                        this.loadPingHistory();
-                    }
-                }
-            });
-        });
     },
 
     async loadNodes() {
@@ -296,18 +259,6 @@ const NodesModule = {
         if (countEl) countEl.textContent = this.filteredNodes.length;
     },
 
-    getQRZLink(name) {
-        if (!name) return name;
-        const dashIndex = name.indexOf('-');
-        const callsign = dashIndex > 0 ? name.substring(0, dashIndex) : name;
-        const escapedName = this.escapeHtml(name);
-        if (callsign.length >= 4 && callsign.length <= 7) {
-            const escapedCallsign = this.escapeHtml(callsign);
-            const escapedSuffix = dashIndex > 0 ? this.escapeHtml(name.substring(dashIndex)) : '';
-            return `<a href="https://www.qrz.com/db/${encodeURIComponent(callsign)}" target="_blank" title="Lookup ${escapedCallsign} on QRZ">${escapedCallsign}</a>${escapedSuffix}`;
-        }
-        return escapedName;
-    },
 
     renderTable() {
         const tbody = document.getElementById('nodes-table-body');
@@ -331,7 +282,7 @@ const NodesModule = {
             const encodedName = encodeURIComponent(nodeName);
 
             const ipLink = this.renderNodeIpLink(node.ip);
-            const nameLink = this.getQRZLink(nodeName);
+            const nameLink = `<a href="/nodes/${encodedName}" title="Open ${this.escapeAttr(nodeName)}'s page">${this.escapeHtml(nodeName)}</a>`;
             const modelText = node.is_link_only ? 'Not polled' : (node.model || 'Unknown');
             const firmwareText = node.is_link_only ? 'Not polled' : (node.firmware_version || 'Unknown');
             const wanText = node.is_link_only || node.mesh_gateway == null ? '-' : (node.mesh_gateway ? 'Yes' : 'No');
@@ -349,7 +300,6 @@ const NodesModule = {
                     <td>${servicesCount}</td>
                     <td title="Shares its internet (WAN) connection with the mesh (AREDN mesh gateway)">${wanText}</td>
                     <td>
-                        <button class="btn btn-small btn-secondary" data-node-action="details" data-node-name="${encodedName}">Details</button>
                         <a class="btn btn-small btn-secondary" href="/nodes/${encodedName}">Full</a>
                         ${deleteButton}
                     </td>
@@ -361,435 +311,10 @@ const NodesModule = {
         tbody.querySelectorAll('[data-node-action]').forEach(button => {
             button.addEventListener('click', () => {
                 const name = decodeURIComponent(button.dataset.nodeName || '');
-                if (button.dataset.nodeAction === 'details') {
-                    this.showNodeDetail(name);
-                } else if (button.dataset.nodeAction === 'delete') {
+                if (button.dataset.nodeAction === 'delete') {
                     this.deleteNode(name);
                 }
             });
-        });
-    },
-
-    async showNodeDetail(name) {
-        this.selectedNode = name;
-        const panel = document.getElementById('node-detail-panel');
-        const title = document.getElementById('node-detail-title');
-
-        if (title) title.textContent = name;
-        if (panel) panel.classList.remove('hidden');
-
-        // Scroll to detail panel
-        panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-        // Load overview first
-        this.switchNodeTab('overview');
-    },
-
-    closeDetailPanel() {
-        const panel = document.getElementById('node-detail-panel');
-        if (panel) panel.classList.add('hidden');
-        this.selectedNode = null;
-    },
-
-    switchNodeTab(tab) {
-        // Update tab buttons
-        document.querySelectorAll('.node-tab-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.nodeTab === tab);
-        });
-
-        // Update tab content
-        document.querySelectorAll('.node-tab-content').forEach(content => {
-            content.classList.toggle('active', content.id === `node-tab-${tab}`);
-        });
-
-        if (!this.selectedNode) return;
-
-        if (tab === 'overview') {
-            this.loadOverview();
-        } else if (tab === 'quality-history') {
-            this.loadQualityHistory();
-        } else if (tab === 'ping-history') {
-            this.loadPingHistory();
-        } else if (tab === 'connectivity') {
-            this.loadConnectivityLog();
-        }
-    },
-
-    async loadOverview() {
-        const container = document.getElementById('node-overview-content');
-        if (!container || !this.selectedNode) return;
-
-        container.innerHTML = '<p class="loading">Loading...</p>';
-
-        try {
-            const [response, flapsResp] = await Promise.all([
-                fetch(`/api/nodes/detail/${encodeURIComponent(this.selectedNode)}`),
-                fetch(`/api/reports/flaps?node=${encodeURIComponent(this.selectedNode)}&hours=24`)
-            ]);
-            const data = await response.json();
-            const flaps = flapsResp.ok ? ((await flapsResp.json()).links || []) : [];
-            const flapMap = this.buildFlapMap(flaps, this.selectedNode);
-
-            const node = data.node;
-            const services = data.services || [];
-            const links = data.links || [];
-
-            const nameQRZ = this.getQRZLink(node.name);
-
-            let html = `
-                <div class="node-detail-section">
-                    <h3>Node Information</h3>
-                    <table class="info-table">
-                        <tr><td>Name:</td><td>${nameQRZ}</td></tr>
-                        <tr><td>IP:</td><td>${this.renderNodeIpLink(node.ip)}</td></tr>
-                        <tr><td>Model:</td><td>${this.escapeHtml(node.model || 'Unknown')}</td></tr>
-                        <tr><td>Firmware:</td><td>${this.escapeHtml(node.firmware_version || 'Unknown')}</td></tr>
-                        <tr><td>Description:</td><td>${this.escapeHtml(node.description || 'N/A')}</td></tr>
-                        <tr><td>RF Frequency:</td><td>${RfChannel.frequencyText(node.rf_span, node.rf_frequency)}</td></tr>
-                        <tr><td>RF Channel:</td><td>${RfChannel.channelText(node.rf_span, node.rf_channel)}</td></tr>
-                        <tr><td>First Seen:</td><td>${node.first_seen ? new Date(node.first_seen).toLocaleString() : 'N/A'}</td></tr>
-                        <tr><td>Last Seen:</td><td>${node.last_seen ? new Date(node.last_seen).toLocaleString() : 'N/A'}</td></tr>
-                        <tr><td>Status:</td><td>${this.getNodeStatusText(node)}</td></tr>
-                        <tr><td>Supernode:</td><td>${node.is_supernode === 1 ? 'Yes' : 'No'}</td></tr>
-                        <tr><td>Shares WAN with mesh:</td><td>${node.mesh_gateway == null ? 'Not read yet' : (node.mesh_gateway ? 'Yes' : 'No')}</td></tr>
-                        ${node.is_link_only ? `<tr><td>Reported By:</td><td>${this.escapeHtml((node.reporters || []).join(', ') || 'N/A')}</td></tr>` : ''}
-                    </table>
-                </div>
-            `;
-
-            html += UnreachableCause.render(data.unreachable_cause, this.escapeHtml.bind(this));
-            if (typeof AimCheck !== 'undefined') html += AimCheck.nodeBlock(data.aim, this.escapeHtml.bind(this));
-
-            if (node.is_link_only) {
-                html += `
-                    <div class="node-detail-section">
-                        <h3>Diagnostic Notes</h3>
-                        <p class="node-warning">${this.escapeHtml(node.lqm_status_message || 'LQM-only neighbor')}</p>
-                        <table class="info-table">
-                            <tr><td>Identity Status:</td><td>${this.escapeHtml(node.identity_status || 'lqm_only')}</td></tr>
-                            <tr><td>Routability Status:</td><td>${this.escapeHtml(node.routability_status || 'unknown')}</td></tr>
-                            <tr><td>MAC Address:</td><td>${this.escapeHtml((node.mac_addresses || []).join(', ') || 'N/A')}</td></tr>
-                            <tr><td>Canonical IP:</td><td>${this.escapeHtml((node.canonical_ips || []).join(', ') || 'N/A')}</td></tr>
-                            <tr><td>Likely causes:</td><td>No routable canonical IP, DNS failure, discovery depth limit, supernode boundary, or node HTTP/sysinfo unreachable</td></tr>
-                            <tr><td>Useful check:</td><td>Inspect the reporter's LQM tracker entry for routable and canonical_ip</td></tr>
-                        </table>
-                    </div>
-                `;
-            }
-
-            if (node.lat && node.lon) {
-                html += `
-                    <div class="node-detail-section">
-                        <h3>Location</h3>
-                        <p>Latitude: ${this.escapeHtml(node.lat)}, Longitude: ${this.escapeHtml(node.lon)}</p>
-                    </div>
-                `;
-            }
-
-            if (links.length > 0) {
-                html += `
-                    <div class="node-detail-section">
-                        <h3>Connected Nodes (${links.length})</h3>
-                        ${RfChannel.summary(links, l => l.source_node === node.name ? l.target_node : l.source_node)}
-                        <div class="table-scroll-wrapper">
-                        <table class="info-table diag-table">
-                            <tr><th>Node</th><th>Type</th><th>Peer Channel / Freq</th><th>Channel Relation</th><th>Quality</th><th>SNR</th><th>Signal</th><th>Noise</th><th>MAC</th><th>Routability</th><th>Status</th><th>Node-reported flaps</th><th>Scanner-to-node</th><th>Last Seen</th></tr>
-                `;
-                for (const link of links) {
-                    const otherNode = link.source_node === node.name ? link.target_node : link.source_node;
-                    const qualityClass = this.getQualityClass(link.quality);
-                    const fm = flapMap[otherNode] || { node_reported: 0, scanner: 0 };
-                    html += `
-                        <tr class="${RfChannel.rowClass(link.peer_rf)}">
-                            <td><strong>${this.escapeHtml(otherNode)}</strong></td>
-                            <td>${this.escapeHtml(link.link_type)}</td>
-                            <td>${RfChannel.peerCell(link.peer_rf)}</td>
-                            <td>${RfChannel.relationCell(link.peer_rf)}</td>
-                            <td class="${qualityClass}">${link.quality || 0}%</td>
-                            <td>${this.escapeHtml(link.snr || 'N/A')}</td>
-                            <td>${this.escapeHtml(link.signal || 'N/A')}</td>
-                            <td>${this.escapeHtml(link.noise || 'N/A')}</td>
-                            <td>${this.escapeHtml(link.mac_address || 'N/A')}</td>
-                            <td>${this.escapeHtml(link.routability_status || 'unknown')}</td>
-                            <td>${this.escapeHtml(link.status || 'good')}</td>
-                            <td>${this.flapCountCell(fm.node_reported, 'node-reported peer down(s)')}</td>
-                            <td>${this.flapCountCell(fm.scanner, 'time(s) the scanner could not reach this node (not a peer flap)', true)}</td>
-                            <td>${link.last_seen ? new Date(link.last_seen).toLocaleString() : 'N/A'}</td>
-                        </tr>
-                    `;
-                }
-                html += '</table></div></div>';
-            }
-
-            if (services.length > 0) {
-                html += `
-                    <div class="node-detail-section">
-                        <h3>Services (${services.length})</h3>
-                        <ul class="services-list">
-                `;
-                for (const service of services) {
-                    const icon = this.getServiceIcon(service.name);
-                    if (service.link) {
-                        html += `<li>${icon} <a href="${this.escapeHtml(service.link)}" target="_blank">${this.escapeHtml(service.name)}</a></li>`;
-                    } else {
-                        html += `<li>${icon} ${this.escapeHtml(service.name)}</li>`;
-                    }
-                }
-                html += '</ul></div>';
-            }
-
-            container.innerHTML = html;
-            if (typeof Notes !== 'undefined') {
-                const peers = [...new Set(links.map(l => l.source_node === node.name ? l.target_node : l.source_node))].sort();
-                Notes.appendSection(container, { node: node.name, compact: true, peers });
-            }
-
-        } catch (error) {
-            console.error('Error loading node overview:', error);
-            container.innerHTML = '<p class="error">Failed to load node details</p>';
-        }
-    },
-
-    async loadQualityHistory() {
-        if (!this.selectedNode) return;
-
-        // Initialize charts if needed
-        this.initQualityCharts();
-
-        try {
-            const response = await fetch(
-                `/api/nodes/history/${encodeURIComponent(this.selectedNode)}?hours=${this.timeRangeHours}`
-            );
-            const history = await response.json();
-
-            // Process data - group by link pair
-            const qualityData = [];
-            const snrData = [];
-
-            for (const h of history) {
-                const ts = new Date(h.timestamp);
-                const otherNode = h.source_node === this.selectedNode ? h.target_node : h.source_node;
-                const label = `${otherNode}`;
-
-                if (h.quality !== null) {
-                    qualityData.push({ x: ts, y: h.quality, label });
-                }
-                if (h.snr !== null) {
-                    snrData.push({ x: ts, y: h.snr, label });
-                }
-            }
-
-            // Update quality chart
-            if (this.charts.quality) {
-                this.charts.quality.data.datasets = [{
-                    label: 'Quality %',
-                    borderColor: '#27ae60',
-                    backgroundColor: 'rgba(39, 174, 96, 0.1)',
-                    fill: true,
-                    tension: 0.3,
-                    data: qualityData,
-                    pointRadius: 2
-                }];
-                this.charts.quality.update('none');
-            }
-
-            // Update SNR chart
-            if (this.charts.snr) {
-                this.charts.snr.data.datasets = [{
-                    label: 'SNR (dB)',
-                    borderColor: '#3498db',
-                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
-                    fill: true,
-                    tension: 0.3,
-                    data: snrData,
-                    pointRadius: 2
-                }];
-                this.charts.snr.update('none');
-            }
-            if (typeof Notes !== 'undefined') {
-                Notes.markCharts([this.charts.quality, this.charts.snr], this.selectedNode);
-            }
-
-        } catch (error) {
-            console.error('Error loading quality history:', error);
-        }
-    },
-
-    async loadPingHistory() {
-        if (!this.selectedNode) return;
-
-        this.initPingChart();
-
-        try {
-            const response = await fetch(
-                `/api/nodes/ping-history/${encodeURIComponent(this.selectedNode)}?hours=${this.timeRangeHours}`
-            );
-            const history = await response.json();
-
-            const avgData = [];
-            const minData = [];
-            const maxData = [];
-
-            for (const h of history) {
-                const ts = new Date(h.timestamp);
-                if (h.ping_avg !== null) avgData.push({ x: ts, y: h.ping_avg });
-                if (h.ping_min !== null) minData.push({ x: ts, y: h.ping_min });
-                if (h.ping_max !== null) maxData.push({ x: ts, y: h.ping_max });
-            }
-
-            if (this.charts.ping) {
-                this.charts.ping.data.datasets = [
-                    {
-                        label: 'Min',
-                        borderColor: '#27ae60',
-                        backgroundColor: 'transparent',
-                        tension: 0.3,
-                        data: minData,
-                        pointRadius: 2
-                    },
-                    {
-                        label: 'Avg',
-                        borderColor: '#f39c12',
-                        backgroundColor: 'rgba(243, 156, 18, 0.1)',
-                        fill: true,
-                        tension: 0.3,
-                        data: avgData,
-                        pointRadius: 2
-                    },
-                    {
-                        label: 'Max',
-                        borderColor: '#e74c3c',
-                        backgroundColor: 'transparent',
-                        tension: 0.3,
-                        data: maxData,
-                        pointRadius: 2
-                    }
-                ];
-                this.charts.ping.update('none');
-            }
-
-        } catch (error) {
-            console.error('Error loading ping history:', error);
-        }
-    },
-
-    async loadConnectivityLog() {
-        const container = document.getElementById('node-connectivity-content');
-        if (!container || !this.selectedNode) return;
-
-        container.innerHTML = '<p class="loading">Loading...</p>';
-
-        try {
-            const response = await fetch(`/api/nodes/connectivity/${encodeURIComponent(this.selectedNode)}`);
-            const events = await response.json();
-
-            if (events.length === 0) {
-                container.innerHTML = '<p class="log-empty">No connectivity events recorded</p>';
-                return;
-            }
-
-            const eventIcons = {
-                'node_discovered': { icon: '&#10133;', label: 'Discovered', class: 'event-info' },
-                'node_offline': { icon: '&#10060;', label: 'Offline', class: 'event-warning' },
-                'node_online': { icon: '&#10004;', label: 'Reconnected', class: 'event-success' },
-                'link_new': { icon: '&#128279;', label: 'New Link', class: 'event-info' },
-                'link_dropped': { icon: '&#128280;', label: 'Link Dropped', class: 'event-warning' },
-                'link_removed': { icon: '&#128465;', label: 'Link Removed', class: 'event-info' },
-                'link_restored': { icon: '&#128279;', label: 'Link Restored', class: 'event-success' },
-                'frequency_change': { icon: '&#128246;', label: 'Freq Change', class: 'event-warning' }
-            };
-
-            let html = '';
-            for (const event of events) {
-                const info = eventIcons[event.event_type] || { icon: '&#8226;', label: event.event_type, class: 'event-info' };
-                const time = event.timestamp ? new Date(event.timestamp).toLocaleString() : '';
-
-                html += `
-                    <div class="log-entry ${info.class}">
-                        <span class="log-icon">${info.icon}</span>
-                        <div class="log-details">
-                            <div class="log-header">
-                                <span class="log-type">${info.label}</span>
-                                <span class="log-time">${time}</span>
-                            </div>
-                    <div class="log-message">${this.escapeHtml(event.details || '')}</div>
-                        </div>
-                    </div>
-                `;
-            }
-            container.innerHTML = html;
-
-        } catch (error) {
-            console.error('Error loading connectivity log:', error);
-            container.innerHTML = '<p class="error">Failed to load connectivity log</p>';
-        }
-    },
-
-    initQualityCharts() {
-        if (this.charts.quality && this.charts.snr) return;
-
-        const commonOptions = {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { intersect: false, mode: 'index' },
-            scales: {
-                x: {
-                    type: 'time',
-                    time: { unit: 'minute', displayFormats: { minute: 'HH:mm', hour: 'HH:mm' } },
-                    title: { display: false }
-                },
-                y: { beginAtZero: true }
-            },
-            plugins: { legend: { display: true, position: 'top' } }
-        };
-
-        const qualityCtx = document.getElementById('node-quality-chart');
-        if (qualityCtx && !this.charts.quality) {
-            this.charts.quality = new Chart(qualityCtx, {
-                type: 'line',
-                data: { datasets: [] },
-                options: {
-                    ...commonOptions,
-                    scales: { ...commonOptions.scales, y: { beginAtZero: true, max: 100 } }
-                }
-            });
-        }
-
-        const snrCtx = document.getElementById('node-snr-chart');
-        if (snrCtx && !this.charts.snr) {
-            this.charts.snr = new Chart(snrCtx, {
-                type: 'line',
-                data: { datasets: [] },
-                options: commonOptions
-            });
-        }
-    },
-
-    initPingChart() {
-        if (this.charts.ping) return;
-
-        const pingCtx = document.getElementById('node-ping-chart');
-        if (!pingCtx) return;
-
-        const commonOptions = {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { intersect: false, mode: 'index' },
-            scales: {
-                x: {
-                    type: 'time',
-                    time: { unit: 'minute', displayFormats: { minute: 'HH:mm', hour: 'HH:mm' } },
-                    title: { display: false }
-                },
-                y: { beginAtZero: true }
-            },
-            plugins: { legend: { display: true, position: 'top' } }
-        };
-
-        this.charts.ping = new Chart(pingCtx, {
-            type: 'line',
-            data: { datasets: [] },
-            options: commonOptions
         });
     },
 
@@ -807,9 +332,6 @@ const NodesModule = {
             if (result.success) {
                 showToast('success', 'Node Deleted', `${name} has been removed`);
                 // Close detail panel if it was open for this node
-                if (this.selectedNode === name) {
-                    this.closeDetailPanel();
-                }
                 // Reload the table
                 this.loadNodes();
             } else {
@@ -823,32 +345,8 @@ const NodesModule = {
 
     // Aggregate the flap report (directional rows) into per-peer totals for the
     // selected node, separating node-reported peer flaps from scanner-to-node loss.
-    buildFlapMap(flaps, nodeName) {
-        const map = {};
-        for (const l of flaps) {
-            let peer = null;
-            if (l.source_node === nodeName) peer = l.target_node;
-            else if (l.target_node === nodeName) peer = l.source_node;
-            else continue;
-            const e = map[peer] || { node_reported: 0, scanner: 0 };
-            e.node_reported += l.node_reported_downs || 0;
-            e.scanner += (l.scanner_unreachable || 0) + (l.inferred_downs || 0);
-            map[peer] = e;
-        }
-        return map;
-    },
 
-    flapCountCell(count, title, marginalOnly = false) {
-        if (!count) return '<span class="health-val health-good">0</span>';
-        const rating = marginalOnly ? 'marginal' : (count >= 8 ? 'poor' : count >= 3 ? 'marginal' : 'good');
-        return `<span class="health-val health-${rating}" title="${this.escapeAttr(count + ' ' + title)}">${count}</span>`;
-    },
 
-    getQualityClass(quality) {
-        if (quality > 70) return 'quality-good';
-        if (quality > 40) return 'quality-poor';
-        return 'quality-bad';
-    },
 
     /** The rows shown now (filters and sort applied) as a CSV download (TODO #83). */
     exportCsv() {
@@ -885,18 +383,6 @@ const NodesModule = {
         }
         if (node.is_stored) return node.is_active === 1 ? 'Active (tagged Stored)' : 'Stored (retired)';
         return node.is_active === 1 ? 'Active' : 'Inactive';
-    },
-
-    getServiceIcon(serviceName) {
-        const name = (serviceName || '').toLowerCase();
-        if (name.includes('phone') || name.includes('voip') || name.includes('sip')) return '&#128222;';
-        if (name.includes('meshchat') || name.includes('chat')) return '&#128172;';
-        if (name.includes('pbx') || name.includes('asterisk')) return '&#9742;';
-        if (name.includes('camera') || name.includes('cam') || name.includes('video')) return '&#127909;';
-        if (name.includes('weather') || name.includes('weewx')) return '&#127780;';
-        if (name.includes('winlink')) return '&#9993;';
-        if (name.includes('iperf')) return '&#128200;';
-        return '&#8226;';
     }
 };
 
