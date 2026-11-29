@@ -427,6 +427,11 @@ SYSLOG_RETENTION_DAYS = env_int("SYSLOG_RETENTION_DAYS", 31)
 # How often the SSH collector reads each node's log (logread) on its regular
 # runs; never more often than every 15 minutes. Pull now from the node page.
 SYSLOG_PULL_MINUTES = env_int("SYSLOG_PULL_MINUTES", 15)
+# NM5PB's CommDeck log collector (the W0GQ nodes' Remote logging server):
+# its /api/ops/logs (newest 2000 lines, all nodes, no login) is read every
+# COMMDECK_LOGS_MINUTES into the Node Logs store (source 'commdeck'); 0 = off.
+COMMDECK_URL = os.environ.get("COMMDECK_URL", "http://meshnoc-nm5pb-lin01.local.mesh").rstrip("/")
+COMMDECK_LOGS_MINUTES = env_int("COMMDECK_LOGS_MINUTES", 5)
 # Time zone labels (local_time.py): every stored and shown time is this PC's local time.
 TIME_ZONE_NAME = os.environ.get("TIME_ZONE_NAME", "Central")
 TIME_ZONE_ABBRS = tuple((os.environ.get("TIME_ZONE_ABBRS") or "CST,CDT").split(",")[:2])

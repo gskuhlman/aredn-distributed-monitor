@@ -11,6 +11,12 @@ Central syslog (TODO #85). Two sources, one store:
        (`Sun Nov  9 21:58:22 2026 daemon.info prog[pid]: msg`), imported
        after each run, so the log page has the infrastructure radios' logs
        without any node change.
+  commdeck  NM5PB's CommDeck collector (the server the W0GQ nodes send to):
+       `pull_commdeck()` reads its /api/ops/logs (newest 2000 lines, every
+       node; {timestamp ISO with offset, hostname, ip, message "prog[pid]:
+       msg"}) every COMMDECK_LOGS_MINUTES. It gives no level, so one is
+       guessed from the words (error / fail / out of memory -> err; down /
+       stale / not responding -> warning; else info).
 
 SQLite `syslog_messages` (received time, node time, node, sender IP,
 facility, severity 0-7, program, pid, message, source; a hash keeps re-imports
@@ -30,6 +36,8 @@ import socket
 import threading
 import time
 from datetime import datetime, timedelta
+
+import requests
 
 import config
 import database
@@ -60,6 +68,7 @@ NUMBERS = re.compile(r'\d+')
 
 _tables_ready = False
 _state = {'running': False, 'received': 0, 'stored': 0, 'dropped': 0, 'last': None, 'error': None, 'started_at': None}
+_commdeck = {'last_pull': None, 'last_ok': None, 'fetched': 0, 'added': 0, 'error': None, 'oldest': None}
 _buffer = []
 _lock = threading.Lock()
 
@@ -204,6 +213,61 @@ def import_snapshots(hours=48):
         except Exception:
             return 0
     return sum(ingest_logread(r['node_name'], r['text']) for r in rows)
+
+
+# --------------------------------------------------------------- commdeck --
+
+CD_MESSAGE = re.compile(r'^([^\s:\[]+)(?:\[(\d+)\])?:\s?(.*)$', re.S)
+GUESS_ERR = re.compile(r'\b(error|errors|fail(ed|ure)?|crash(ed)?|out of memory|oom|killed|panic|exception)\b', re.I)
+GUESS_WARN = re.compile(r'\b(warn(ing)?|down|stale|not responding|timeout|timed out|disassociated|disconnected|unreachable)\b', re.I)
+
+
+def guess_severity(program, message):
+    text = f'{program or ""} {message or ""}'
+    return 3 if GUESS_ERR.search(text) else 4 if GUESS_WARN.search(text) else 6
+
+
+def parse_commdeck(entry, now=None):
+    """One /api/ops/logs entry -> message dict (None when unusable)."""
+    now = now or datetime.now()
+    text = (entry.get('message') or '').strip()
+    host = (entry.get('hostname') or '').strip()
+    if not text or not host:
+        return None
+    node_time = None
+    try:
+        dt = datetime.fromisoformat(str(entry.get('timestamp')).replace('Z', '+00:00'))
+        node_time = (dt.astimezone().replace(tzinfo=None) if dt.tzinfo else dt).strftime(TS_FMT)
+    except (TypeError, ValueError):
+        pass
+    m = CD_MESSAGE.match(text)
+    program, pid, msg = (m.group(1), int(m.group(2)) if m.group(2) else None, m.group(3)) if m else (None, None, text)
+    # Receive time = the node's own time unless that clock runs ahead of ours.
+    received = node_time if node_time and node_time <= (now + timedelta(minutes=5)).strftime(TS_FMT) \
+        else now.strftime(TS_FMT)
+    return {'received_at': received, 'node_time': node_time, 'host': host, 'ip': entry.get('ip'),
+            'facility': None, 'severity': guess_severity(program, msg), 'program': program, 'pid': pid,
+            'message': msg.strip(), 'source': 'commdeck'}
+
+
+def pull_commdeck(now=None, session=None):
+    """Read CommDeck's newest log lines into the store; returns rows added."""
+    now = now or datetime.now()
+    _commdeck['last_pull'] = now.strftime(TS_FMT)
+    try:
+        r = (session or requests).get(f'{config.COMMDECK_URL}/api/ops/logs', timeout=(5, 30))
+        r.raise_for_status()
+        entries = r.json().get('logs') or []
+    except Exception as exc:
+        _commdeck['error'] = f'{type(exc).__name__}: {exc}'[:200]
+        logger.info('CommDeck log pull failed: %s', _commdeck['error'])
+        return 0
+    msgs = [m for m in (parse_commdeck(e, now) for e in entries) if m]
+    added = store(msgs)
+    _commdeck.update(last_ok=now.strftime(TS_FMT), fetched=len(msgs), error=None,
+                     oldest=min((m['received_at'] for m in msgs), default=None))
+    _commdeck['added'] += added
+    return added
 
 
 # --------------------------------------------------------------- receiver --
@@ -380,7 +444,8 @@ def status():
                                                   FROM syslog_messages GROUP BY node_name, source ORDER BY node_name''')]
     return dict(_state, enabled=config.SYSLOG_ENABLED, port=config.SYSLOG_PORT, host=config.SYSLOG_HOST,
                 total=total, newest=newest, nodes=nodes, chips=CHIP_LABELS, severities=list(SEVERITIES),
-                retention_days=config.SYSLOG_RETENTION_DAYS)
+                retention_days=config.SYSLOG_RETENTION_DAYS,
+                commdeck=dict(_commdeck, url=config.COMMDECK_URL, minutes=config.COMMDECK_LOGS_MINUTES))
 
 
 def cleanup(now=None):

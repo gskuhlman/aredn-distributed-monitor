@@ -4083,6 +4083,19 @@ def start_scheduler():
             replace_existing=True
         )
 
+    # NM5PB's CommDeck log collector -> Node Logs (syslog_rx.pull_commdeck).
+    if config.COMMDECK_LOGS_MINUTES > 0:
+        scheduler.add_job(
+            syslog_rx.pull_commdeck,
+            'interval',
+            minutes=config.COMMDECK_LOGS_MINUTES,
+            id='commdeck_logs',
+            next_run_time=datetime.now() + timedelta(seconds=30),
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True
+        )
+
         logger.info(f"RF Stats enabled: ping every {config.PING_INTERVAL}s, iperf every {config.IPERF_INTERVAL}s")
 
     if config.ROUTE_WATCH_ENABLED:

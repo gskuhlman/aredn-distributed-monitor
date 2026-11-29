@@ -352,11 +352,13 @@ attached devices), Link Health map, Log Viewer (syslog), Incidents, Changes, Ali
       not on every daily slow run; sessions already ended with `exit` (dropbear logs "Disconnect
       received"), and on SIGTERM (docker stop) the app now starts no new session and lets the open
       one finish before exiting.*
-- [ ] 93. **Read NM5PB's log collector instead of running our own** (#85), if it has an API and
+- [x] 93. **Read NM5PB's log collector instead of running our own** (#85), if it has an API and
       NM5PB agrees. Seen there now: KD0CGN-Prox (starting node) babeld "kernel_route(ADD):
       Operation not permitted" for 192.168.1.214/32 x191 in 3 h; KF0JCL-QTH lan_monitor ucode
       exception (services.uc:259) every 2 min and a LAN WiFi client re-joining 78 times;
       W0GQ-MMC-AC2 firewall reload on each guest-WiFi reconnect.
+      *Built: CommDeck's open `/api/ops/logs` (newest 2000 lines, all nodes, ~7 h) is read every
+      `COMMDECK_LOGS_MINUTES` (5) into Node Logs as source 'commdeck'; level guessed from the words.*
 
 ## Round 7 ideas (2026-11-15, from Uptime Kuma)
 
