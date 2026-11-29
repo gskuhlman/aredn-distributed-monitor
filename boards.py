@@ -377,8 +377,14 @@ def event_link(event_type, node, details):
     return {'href': f"/nodes/{quote(node, safe='')}" + (f'#{part}' if part else ''), 'label': label}
 
 
+_PEER_RE = re.compile(r'^\s*(?:RF link|Link|DtD link|Tunnel)[^:]*? to ([\w.-]+)', re.I)
+
+
 def ticker(limit=20, hours=24, now=None):
+    """Status "What's Happening" and the wall's scrolling line. Events of
+    Quiet nodes (node tag `quiet`) are left out."""
     now = now or datetime.now()
+    quiet = database.quiet_node_names()
     since = (now - timedelta(hours=hours)).strftime(TS_FMT)
     items = []
     try:
@@ -404,9 +410,12 @@ def ticker(limit=20, hours=24, now=None):
                                WHERE timestamp >= ? AND (severity IN ('warning', 'critical')
                                   OR event_type LIKE '%restored' OR event_type LIKE '%cleared'
                                   OR event_type IN ('node_online', 'incident_resolved', 'gateway_restored'))
-                               ORDER BY timestamp DESC LIMIT ?''', (since, limit * 2)).fetchall()
+                               ORDER BY timestamp DESC LIMIT ?''', (since, limit * 6)).fetchall()
     for r in rows:
         node = r['node_name']
+        peer = _PEER_RE.match(r['details'] or '')
+        if quiet and database.quiet_finding([node, peer.group(1).lower() if peer else None], quiet):
+            continue
         text = r['details'] or r['event_type'].replace('_', ' ')
         if node and node not in text:
             text = f'{node}: {text}'

@@ -514,6 +514,13 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 - [x] 132. **Wall map zoom; compact On the Air groups.** The wall map zooms (+/-, wheel, pinch) and pans;
       the view is kept in the browser across reloads, "Fit" returns to the automatic view. Status "On the
       Air" callsign headings are one short line, so the rows sit close together like on the wall.
+- [x] 133. **Quiet nodes.** Node page "Quiet" checkbox (admins only, node tag `quiet`): the node's alarms
+      and warnings stay off the Status page and the live displays. Server: Mesh Health hides findings
+      about one or two nodes with a Quiet one, or all-Quiet (`database.quiet_finding`; `?quiet=show`
+      shows them, `quiet_hidden` counts them), the ticker (Status "What's Happening", wall) skips their
+      events (and `RF link to <quiet>` lines), On the Air and Node Uptime leave them out with
+      `quiet=hide`. Client (`quiet.js`, `/api/nodes/quiet`): Status tiles, Link Watch and Service Checks.
+      Notifications, the node page, Reports and the Event Log are unchanged.
 
 ## Pending radio work (outside the app)
 

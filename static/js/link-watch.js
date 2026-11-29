@@ -25,6 +25,14 @@ const LinkWatch = {
             ]);
             this.oneWay = await oneResp.json();
             this.noise = await noiseResp.json();
+            // Quiet nodes (quiet.js) are left off here (Status page).
+            if (typeof Quiet !== 'undefined') {
+                await Quiet.load();
+                for (const k of ['active', 'pending', 'cleared']) {
+                    this.oneWay[k] = (this.oneWay[k] || []).filter(r => !Quiet.covers(r.pair || r.ends));
+                }
+                this.noise.radios = (this.noise.radios || []).filter(r => !Quiet.has(r.node));
+            }
             this.renderOneWay();
             this.renderNoise();
             this.setStatus(`Checked ${this.oneWay.evaluated_pairs} RF pair(s) and ` +

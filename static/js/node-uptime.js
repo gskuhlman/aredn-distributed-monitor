@@ -23,6 +23,7 @@ const NodeUptime = {
             hours: gf ? gf.hours() : 24,
             scope: gf ? gf.scope() : 'all',
             search: gf?.state?.q || '',
+            quiet: 'hide',
         });
         return p.toString();
     },
@@ -56,7 +57,7 @@ const NodeUptime = {
         const s = d.summary;
         document.getElementById('nu-status').textContent =
             `${s.nodes} nodes · average ${s.average_pct ?? '-'}% · ${s.below_99} below 99% · ` +
-            `${s.below_90} below 90%${s.unknown ? ` · ${s.unknown} n/a` : ''} · ${d.start.slice(5, 16)} to ${d.end.slice(5, 16)}`;
+            `${s.below_90} below 90%${s.unknown ? ` · ${s.unknown} n/a` : ''} · ${d.start.slice(5, 16)} to ${d.end.slice(5, 16)}` + (d.quiet_hidden ? ` · ${d.quiet_hidden} Quiet hidden` : '');
         if (!rows.length) {
             document.getElementById('nu-report').innerHTML =
                 `<p class="log-empty">Every node in scope was up the whole time it was checked${all ? '' : ' (tick "Show every node" to list them)'}.</p>`;

@@ -1450,6 +1450,12 @@ def api_delete_node(name):
     return jsonify({'success': True, 'deleted': count, 'kept': deleted_nodes.get(node_name)})
 
 
+@app.route('/api/nodes/quiet')
+def api_quiet_nodes():
+    """Nodes tagged Quiet: their alarms stay off the Status page and live displays."""
+    return jsonify({'nodes': sorted(database.quiet_node_names())})
+
+
 @app.route('/api/nodes/deleted')
 def api_deleted_nodes():
     return jsonify(deleted_nodes.list_all())
@@ -2808,7 +2814,8 @@ def api_report_uptime():
         return jsonify(uptime.report(start_dt, end_dt,
                                      scope=request.args.get('scope', 'all'),
                                      link_type=request.args.get('link_type', 'all'),
-                                     search=request.args.get('search', '')))
+                                     search=request.args.get('search', ''),
+                                     hide_quiet=request.args.get('quiet') == 'hide'))
     except reports.ReportError as exc:
         return jsonify({'error': str(exc)}), 400
 
@@ -2948,7 +2955,8 @@ def api_report_mesh_health():
     """
     hours = request.args.get('hours', 24, type=int)
     try:
-        return jsonify(mesh_diagnostics.run_health_check(hours=hours, node_filter=request.args.get('scope', 'all')))
+        return jsonify(mesh_diagnostics.run_health_check(hours=hours, node_filter=request.args.get('scope', 'all'),
+                                                         hide_quiet=request.args.get('quiet') != 'show'))
     except Exception as e:
         logger.exception("Mesh health check failed")
         return jsonify({'error': str(e)}), 500
@@ -3914,7 +3922,8 @@ def api_tunnels():
 @app.route('/api/reports/tape')
 def api_tape():
     return jsonify(tape.report(_hours_arg(24), request.args.get('scope', 'all'), request.args.get('link_type', 'all'),
-                               request.args.get('search', ''), request.args.get('node') or None))
+                               request.args.get('search', ''), request.args.get('node') or None,
+                               hide_quiet=request.args.get('quiet') == 'hide'))
 
 
 @app.route('/api/reports/call-quality')

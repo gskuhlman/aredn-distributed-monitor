@@ -47,6 +47,7 @@ const StatusTiles = {
         this.loading = true;
         try {
             const hours = (typeof GlobalFilter !== 'undefined') ? GlobalFilter.hours() : 24;
+            if (typeof Quiet !== 'undefined') await Quiet.load();
             const [collector, oneWay, noise, routes, ssh, prom, services, phones, welcome, maint, band] = await Promise.all([
                 this.json('/api/collector/health?hours=1'),
                 this.json(`/api/reports/one-way?hours=${hours}`),
@@ -68,6 +69,9 @@ const StatusTiles = {
 
     render(d) {
         this.last = d;
+        // Quiet nodes (quiet.js) don't count; Mesh Health and Node Uptime are
+        // already filtered on the server.
+        const Q = (typeof Quiet !== 'undefined') ? Quiet : { covers: () => false, has: () => false };
         const tiles = [];
         const add = (label, value, level, go, title) => tiles.push({ label, value, level, go, title });
         const count = (n) => (n == null ? 'n/a' : n);
@@ -88,9 +92,9 @@ const StatusTiles = {
         add('Nodes below 99% up', up ? up.below_99 : '…', up ? level(up.below_99) : 'unknown',
             'section:Node Uptime', up ? `Average uptime ${up.average_pct ?? '-'}% (Node Uptime)` : 'Node Uptime');
 
-        const oneWay = d.oneWay ? (d.oneWay.active || []).length : null;
+        const oneWay = d.oneWay ? (d.oneWay.active || []).filter(r => !Q.covers(r.pair || r.ends)).length : null;
         add('One-way links', count(oneWay), level(oneWay), 'section:Link Watch', 'Link Watch one-way alarms');
-        const noisy = d.noise ? (d.noise.radios || []).filter(r => r.alarm).length : null;
+        const noisy = d.noise ? (d.noise.radios || []).filter(r => r.alarm && !Q.has(r.node)).length : null;
         add('Noise alarms', count(noisy), level(noisy), 'section:Link Watch', 'Link Watch noise-floor alarms');
 
         // Site-to-site paths only: the starting node's own paths are context.
@@ -100,25 +104,28 @@ const StatusTiles = {
             'Site-to-site Route Watch paths on a detour or switching routes often');
 
         const radio = (d.ssh || d.prom)
-            ? (d.ssh?.alarms || []).filter(a => a.active).length + (d.prom?.alarms || []).length : null;
+            ? (d.ssh?.alarms || []).filter(a => a.active && !Q.covers(a.node_name, a.peer)).length
+              + (d.prom?.alarms || []).filter(a => !Q.has(a.node_name || a.node)).length : null;
         add('Radio alarms', count(radio), level(radio), 'section:Mesh Health Check',
             'Active SSH radio and Prometheus resource alarms (listed in Mesh Health)');
 
-        const band = d.band ? d.band.count || 0 : null;
+        if (d.band) d.band = { ...d.band, radios: (d.band.radios || []).filter(r => !Q.has(r.name)) };
+        const band = d.band ? d.band.radios.length : null;
         add('Out of band', count(band), level(band), 'spectrum',
             d.band && band ? `Past a ham band edge: ${(d.band.radios || []).map(r => r.name).join(', ')} (also a Mesh Health warning)`
                 : 'Radios whose channel runs past a ham band edge (Spectrum page)');
 
-        const services = d.services ? d.services.counts?.alarm || 0 : null;
+        const services = d.services ? (d.services.services || []).filter(s => s.state === 'alarm' && !Q.has(s.node_name)).length : null;
         add('Services down', count(services), level(services), 'section:Service Checks', 'Service Checks');
         const mc = d.services?.mute_counts;
         const mutedN = mc ? (mc.silenced || 0) + (mc.ignored || 0) : null;
         add('Silenced services', count(mutedN), mutedN ? 'info' : mutedN === 0 ? 'ok' : 'unknown', 'services:muted',
             mc ? `${mc.silenced || 0} silenced, ${mc.ignored || 0} ignored (services and devices; Services & Devices page)` : 'Services & Devices');
-        const phones = d.phones?.enabled === false ? null : d.phones ? d.phones.counts?.alarm || 0 : null;
+        const phones = d.phones?.enabled === false ? null : d.phones
+            ? (d.phones.phones || []).filter(p => p.state === 'alarm' && !Q.has(p.attached_node)).length : null;
         add('Phones down', count(phones), level(phones), 'voip', 'Phone Connectivity (VoIP & Phones)');
 
-        const fresh = d.welcome ? (d.welcome.welcomes || []).length : null;
+        const fresh = d.welcome ? (d.welcome.welcomes || []).filter(w => !Q.has(w.node_name)).length : null;
         add('New nodes', count(fresh), fresh ? 'info' : fresh === 0 ? 'ok' : 'unknown', 'section:New Nodes',
             'Nodes discovered in the last few days');
         const maint = d.maint ? (d.maint.active || []).length : null;

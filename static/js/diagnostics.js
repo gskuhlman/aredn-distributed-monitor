@@ -142,7 +142,8 @@ const DiagnosticsModule = {
                 <span class="mh-sev mh-sev-warning">${sev.warning || 0} warning</span>
                 <span class="mh-sev mh-sev-info">${sev.info || 0} info</span>
                 ${cats}
-                ${keyNodes ? `<div class="form-hint mh-key">Key nodes (single points of failure): ${keyNodes}</div>` : ''}`;
+                ${keyNodes ? `<div class="form-hint mh-key">Key nodes (single points of failure): ${keyNodes}</div>` : ''}
+                ${h.quiet_hidden ? `<div class="form-hint mh-key">${h.quiet_hidden} finding${h.quiet_hidden === 1 ? '' : 's'} for Quiet nodes hidden (node page checkbox).</div>` : ''}`;
             summary.querySelectorAll('.mh-chip').forEach(chip => chip.addEventListener('click', () => {
                 const select = document.getElementById('mh-category');
                 if (select) select.value = select.value === chip.dataset.cat ? 'all' : chip.dataset.cat;

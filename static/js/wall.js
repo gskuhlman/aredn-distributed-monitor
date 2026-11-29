@@ -192,7 +192,7 @@
             get('/api/boards/agencies').then(agencies),
             get('/api/ticker?limit=20').then(ticker),
             get('/api/network').then(plot),
-            get('/api/reports/tape?hours=24&scope=infrastructure-connected').then(tape),
+            get('/api/reports/tape?hours=24&scope=infrastructure-connected&quiet=hide').then(tape),
             get('/api/weather/storm').then(storm).catch(() => {}),
             get('/api/status-notes').then(notes).catch(() => {}),
         ];

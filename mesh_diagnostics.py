@@ -1058,9 +1058,10 @@ def _check_clocks(f, scope):
     read from each node's status page every few hours)."""
     import node_clock
     infra = set(database.get_infrastructure_node_names())
+    quiet = database.quiet_node_names()
     others = {}
     for name, row in sorted(node_clock.states().items()):
-        if name not in scope:
+        if name not in scope or name in quiet:
             continue
         p = node_clock.problem(row)
         if not p:
@@ -1118,7 +1119,7 @@ def _check_ssh(f, scope, hours):
               {'lines': x['lines'], 'source': 'ssh'})
 
 
-def run_health_check(hours=24, node_filter='all'):
+def run_health_check(hours=24, node_filter='all', hide_quiet=False):
     """Diagnose the in-scope mesh and return a findings report.
 
     `node_filter` is the shared filter bar's Nodes value (reports.resolve_scope:
@@ -1242,6 +1243,12 @@ def run_health_check(hours=24, node_filter='all'):
             allowed = reports.resolve_scope(conn, node_filter)
         if allowed is not None:
             findings = [x for x in findings if any(n in allowed for n in (x.get('nodes') or []))]
+    quiet_hidden = 0
+    if hide_quiet:
+        quiet = database.quiet_node_names()
+        kept = [x for x in findings if not database.quiet_finding(x.get('nodes'), quiet)]
+        quiet_hidden = len(findings) - len(kept)
+        findings = kept
     by_severity = defaultdict(int)
     by_category = defaultdict(int)
     for item in findings:
@@ -1252,6 +1259,7 @@ def run_health_check(hours=24, node_filter='all'):
     return {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'hours': hours,
+        'quiet_hidden': quiet_hidden,
         'scope': {
             'seed': seed,
             'nodes_in_scope': len(polled_scope),

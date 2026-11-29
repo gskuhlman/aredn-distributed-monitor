@@ -26,7 +26,7 @@ const Tape = {
 
     async load() {
         const gf = (typeof GlobalFilter !== 'undefined' && GlobalFilter.state) ? GlobalFilter : null;
-        const p = new URLSearchParams({ hours: Math.min(R7.hours(), 168), scope: gf ? gf.scope() : 'all', search: gf?.state?.q || '' });
+        const p = new URLSearchParams({ hours: Math.min(R7.hours(), 168), scope: gf ? gf.scope() : 'all', search: gf?.state?.q || '', quiet: 'hide' });
         try {
             this.data = await R7.json('/api/reports/tape?' + p);
             this.render();
@@ -38,7 +38,8 @@ const Tape = {
     render() {
         const d = this.data;
         if (!d) return;
-        document.getElementById('tape-headline').textContent = d.headline.text;
+        document.getElementById('tape-headline').textContent = d.headline.text
+            + (d.quiet_hidden ? ` · ${d.quiet_hidden} Quiet node${d.quiet_hidden === 1 ? '' : 's'} hidden` : '');
         const byCall = document.getElementById('tape-group').checked;
         let html = this.legend(d);
         if (byCall) {

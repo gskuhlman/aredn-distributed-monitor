@@ -20,6 +20,7 @@ const ServiceChecks = {
         this.setStatus('Loading...');
         try {
             this.data = await (await fetch('/api/services/checks')).json();
+            if (typeof Quiet !== 'undefined') await Quiet.load();
             this.render();
         } catch (error) {
             this.setStatus('Failed to load.');
@@ -48,7 +49,8 @@ const ServiceChecks = {
         if (!d) return;
         const all = document.getElementById('sc-all')?.checked;
         const rank = { alarm: 0, down: 1, node_down: 2, silenced: 3, up: 4, ignored: 9 };
-        const rows = d.services.filter(s => all || ['alarm', 'down', 'node_down', 'silenced'].includes(s.state))
+        const quiet = (s) => typeof Quiet !== 'undefined' && Quiet.has(s.node_name);
+        const rows = d.services.filter(s => all || (['alarm', 'down', 'node_down', 'silenced'].includes(s.state) && !quiet(s)))
             .sort((a, b) => (rank[a.state] ?? 9) - (rank[b.state] ?? 9));
         const label = { alarm: 'alarm', down: 'failing', node_down: 'node down', up: 'up', external: 'outside mesh',
                         none: 'not probed', http: 'unchecked', tcp: 'unchecked', silenced: 'silenced', ignored: 'ignored' };

@@ -56,7 +56,7 @@ def build(rows, start, slots, minutes):
     return out
 
 
-def report(hours=24, scope='all', link_type='all', search='', node=None, now=None):
+def report(hours=24, scope='all', link_type='all', search='', node=None, now=None, hide_quiet=False):
     hours = max(1, min(int(hours or 24), 24 * 31))
     now = now or datetime.now()
     minutes = slot_minutes(hours)
@@ -79,9 +79,10 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
     except Exception:
         pass
     infra = database.get_infrastructure_nodes()
+    quiet = database.quiet_node_names() if hide_quiet and not node else set()
     nodes, groups = [], {}
     for name, d in tapes.items():
-        if name.startswith('mac-'):
+        if name.startswith('mac-') or name in quiet:
             continue
         item = dict(d, name=name, callsign=callsign(name), is_infrastructure=name in infra,
                     site=infra.get(name), explained=explained.get(name))
@@ -94,5 +95,6 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
     return {'generated_at': now.strftime(TS_FMT), 'start': start, 'end': now.strftime(TS_FMT), 'hours': hours,
             'slot_minutes': minutes, 'slots': slots, 'nodes': nodes,
             'groups': sorted(groups.values(), key=lambda g: (g['callsign'] == 'OTHER', g['callsign'])),
+            'quiet_hidden': sum(1 for n in tapes if n in quiet),
             'headline': {'on_air': on_air, 'polled': len(nodes),
                          'text': f'{on_air} of {len(nodes)} on the air'}}

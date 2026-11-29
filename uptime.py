@@ -218,8 +218,9 @@ def node_uptime(start, end, names=None, conn=None):
     return out
 
 
-def report(start, end, scope='all', link_type='all', search=''):
-    """Status page Node Uptime: every in-scope node, lowest uptime first."""
+def report(start, end, scope='all', link_type='all', search='', hide_quiet=False):
+    """Status page Node Uptime: every in-scope node, lowest uptime first
+    (Quiet nodes left out with hide_quiet)."""
     s, e = _ts(start).strftime(TS_FMT), _ts(end).strftime(TS_FMT)
     with database.get_connection() as conn:
         names = reports.resolve_scope(conn, scope, link_type, search)
@@ -228,7 +229,10 @@ def report(start, end, scope='all', link_type='all', search=''):
         meta = {r[0]: r for r in conn.execute('SELECT name, is_active, last_seen FROM nodes')}
         infra = {r[0] for r in conn.execute('SELECT node_name FROM infrastructure_nodes')}
     rows = []
+    quiet = database.quiet_node_names() if hide_quiet else set()
     for name, u in up.items():
+        if name in quiet:
+            continue
         c = causes.get(name) or {}
         # Explained failures (tunnel-only, pings but no HTTP, placeholder ...)
         # aren't the node being down: the monitor can't tell.
@@ -243,6 +247,7 @@ def report(start, end, scope='all', link_type='all', search=''):
     return {
         'start': s, 'end': e,
         'nodes': rows,
+        'quiet_hidden': sum(1 for n in up if n in quiet),
         'summary': {
             'nodes': len(rows),
             'average_pct': round(sum(known) / len(known), 2) if known else None,

@@ -26,7 +26,7 @@ const NodePage = {
         document.getElementById('node-infrastructure-toggle')?.addEventListener('change', (event) => {
             this.setInfrastructure(event.target.checked);
         });
-        for (const tag of ['permanent', 'event', 'stored', 'ssh']) {
+        for (const tag of ['permanent', 'event', 'stored', 'ssh', 'quiet']) {
             document.getElementById(`node-${tag}-toggle`)?.addEventListener('change', (event) => {
                 this.setTag(tag, event.target.checked);
             });
@@ -44,12 +44,16 @@ const NodePage = {
         const s = typeof Auth !== 'undefined' ? await Auth.status() : null;
         const admin = !!(s && s.is_admin && (s.logged_in || s.enabled === false));
         btn.hidden = !admin;
-        const ssh = document.getElementById('node-ssh-toggle');
-        if (ssh) {
-            ssh.disabled = !admin;
-            ssh.closest('label').title = admin
-                ? 'Read this radio over SSH every 15 minutes, like an infrastructure node (needs the monitor\'s key on the node)'
-                : 'Admins only: log in as an admin to change';
+        const titles = {
+            ssh: 'Read this radio over SSH every 15 minutes, like an infrastructure node (needs the monitor\'s key on the node)',
+            quiet: 'Keep this node\'s alarms and warnings off the Status page, the ticker and the wall. ' +
+                   'Notifications, this page and Reports still show everything.',
+        };
+        for (const [tag, title] of Object.entries(titles)) {
+            const box = document.getElementById(`node-${tag}-toggle`);
+            if (!box) continue;
+            box.disabled = !admin;
+            box.closest('label').title = admin ? title : 'Admins only: log in as an admin to change';
         }
     },
 
@@ -171,7 +175,7 @@ const NodePage = {
         if (boundarySelect) {
             boundarySelect.value = node.scan_boundary || '';
         }
-        for (const tag of ['permanent', 'event', 'stored', 'ssh']) {
+        for (const tag of ['permanent', 'event', 'stored', 'ssh', 'quiet']) {
             const tagToggle = document.getElementById(`node-${tag}-toggle`);
             if (tagToggle) tagToggle.checked = Boolean(node[`is_${tag}`]);
         }
@@ -296,7 +300,7 @@ const NodePage = {
                 this.data.node.is_event = result.is_event;
             }
             if (toggle) toggle.checked = result[`is_${tag}`];
-            const label = { permanent: 'Permanent', event: 'Event', stored: 'Stored', ssh: 'Read over SSH' }[tag] || tag;
+            const label = { permanent: 'Permanent', event: 'Event', stored: 'Stored', ssh: 'Read over SSH', quiet: 'Quiet' }[tag] || tag;
             this.showToast('success', enabled ? `Tagged ${label}` : `${label} Tag Removed`, this.nodeName);
             if (tag === 'ssh' && enabled) this.firstSshRead();
         } catch (error) {

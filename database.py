@@ -1482,7 +1482,25 @@ def set_scan_boundary(name, mode):
 # offered by Cleanup. Not an infrastructure tag: the Tag filter ignores it.
 # 'ssh': read over SSH (ssh_collect.targets) without being infrastructure;
 # node page "Read over SSH", admins only.
-NODE_TAGS = ('permanent', 'event', 'stored', 'ssh')
+# 'quiet': its alarms and warnings stay off the Status page and the live
+# displays (ticker, wall); notifications, the node page and Reports unchanged.
+NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet')
+
+
+def quiet_node_names():
+    with get_connection() as conn:
+        return {r[0].lower() for r in conn.execute("SELECT node_name FROM node_tags WHERE tag = 'quiet'")}
+
+
+def quiet_finding(nodes, quiet):
+    """True when a finding / event about `nodes` belongs to Quiet nodes only:
+    one or two nodes (a node or a link) with a Quiet one, or every node Quiet."""
+    nodes = [n for n in (nodes or []) if n]
+    if not nodes or not quiet:
+        return False
+    if len(nodes) <= 2:
+        return any(n in quiet for n in nodes)
+    return all(n in quiet for n in nodes)
 
 
 def ssh_tagged_names():
