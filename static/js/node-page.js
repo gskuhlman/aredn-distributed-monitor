@@ -32,6 +32,9 @@ const NodePage = {
             });
         }
         document.getElementById('node-delete')?.addEventListener('click', () => this.deleteNode());
+        document.getElementById('node-summary')?.addEventListener('click', (ev) => {
+            if (ev.target.closest('#node-clock-check')) this.checkClock(false);
+        });
         document.addEventListener('auth-changed', () => this.showDelete());
         this.showDelete();
         await this.load();
@@ -312,20 +315,63 @@ const NodePage = {
     },
 
     // Clock / time zone (node_clock.py), read from the node's status page.
+    // The background job reads every node only every few hours, so the time
+    // the node showed then is older than Last Seen: show the offset (which
+    // doesn't age) and read it again when the page opens with an old reading.
     renderClockRow(c) {
         const e = (v) => this.escapeHtml(v == null ? '' : String(v));
-        if (!c) return '<tr><td>Clock:</td><td>Not read yet</td></tr>';
-        const shown = [c.node_time, c.zone, c.source ? `(${c.source})` : ''].filter(Boolean).join(' ')
-            || (c.via === 'uci' ? `time zone ${c.zone || 'not set'} (SSH settings)` : 'unknown');
+        const btn = '<button type="button" class="btn btn-small btn-secondary" id="node-clock-check">Check now</button>';
+        if (!c) return `<tr><td>Clock:</td><td id="node-clock-cell">Not read yet ${btn}</td></tr>`;
+        const off = c.offset_minutes;
+        const rel = off == null ? '' : Math.abs(off) < 3 ? 'same as Central'
+            : `${Math.abs(off) >= 90 ? (Math.abs(off) / 60).toFixed(0) + ' h' : Math.abs(off) + ' min'} ${off > 0 ? 'ahead of' : 'behind'} Central`;
+        const zone = c.zone ? c.zone.toUpperCase() : null;
+        const shown = c.via === 'uci' ? `time zone ${c.zone || 'not set'} (SSH settings)`
+            : [zone ? `shows ${zone}` : 'shows', rel ? `(${rel})` : '', c.source ? `· time from ${c.source}` : ''].filter(Boolean).join(' ');
         const p = c.problem;
         const state = p ? `<span class="${p.kind === 'no_source' ? 'cm-note' : 'cm-warn'}">${e(p.title)}</span>`
             : (c.central ? 'On Central time' : 'Not judged (old reading)');
-        return `<tr><td>Clock:</td><td>${e(shown)} · ${state} <small>read ${e(c.checked_at)}</small>
+        const ago = this.agoText(c.checked_at);
+        return `<tr><td>Clock:</td><td id="node-clock-cell">${e(shown)} · ${state}
+            <small title="The node's clock showed ${e(c.node_time || '?')} at ${e(c.checked_at)}">read ${e((c.checked_at || '').slice(11, 16))}${ago ? ` (${e(ago)})` : ''}</small> ${btn}
             ${p ? `<br>${e(p.detail)}<br><small>${e(p.advice)}</small>` : ''}</td></tr>`;
+    },
+
+    agoText(ts) {
+        if (!ts) return '';
+        const ms = Date.now() - new Date(ts.replace(' ', 'T')).getTime();
+        if (!isFinite(ms) || ms < 0) return '';
+        const min = Math.round(ms / 60000);
+        return min < 2 ? 'just now' : min < 90 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
+    },
+
+    // Read this node's clock now (open endpoint: a read, stores only the reading).
+    async checkClock(auto) {
+        const btn = document.getElementById('node-clock-check');
+        if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+        try {
+            const r = await fetch(`/api/node-clock/run/${encodeURIComponent(this.nodeName)}`, { method: 'POST' });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || d.aborted) throw new Error(d.aborted || d.error || `HTTP ${r.status}`);
+            if (!d.checked && !auto) this.showToast('error', 'Clock', 'The node did not answer; the last reading is kept');
+            const full = await (await fetch(`/api/nodes/full/${encodeURIComponent(this.nodeName)}?hours=1&event_limit=1`)).json();
+            this.data.clock = full.clock;
+            this.renderSummary();
+        } catch (err) {
+            if (!auto) this.showToast('error', 'Clock', err.message);
+            if (btn) { btn.disabled = false; btn.textContent = 'Check now'; }
+        }
     },
 
     renderSummary() {
         const node = this.data.node;
+        // Old clock reading (over 30 min): read it again once, in the background.
+        const c = this.data.clock;
+        if (!this.clockRefreshed && !node.is_link_only
+            && (!c || Date.now() - new Date((c.checked_at || '').replace(' ', 'T')).getTime() > 30 * 60000)) {
+            this.clockRefreshed = true;
+            setTimeout(() => this.checkClock(true), 0);
+        }
         document.getElementById('node-summary').innerHTML = `
             <table class="info-table">
                 <tr><td>Name:</td><td>${this.escapeHtml(node.name)}</td></tr>

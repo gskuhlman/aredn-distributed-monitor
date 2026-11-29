@@ -869,6 +869,13 @@ def api_node_clock_run():
     return jsonify(result), (503 if result.get('aborted') == 'starting node unreachable' else 200)
 
 
+@app.route('/api/node-clock/run/<name>', methods=['POST'])
+def api_node_clock_run_one(name):
+    """Read one node's clock now (node page; open like ping: one read)."""
+    result = run_node_clock_task([name.lower()])
+    return jsonify(result), (503 if result.get('aborted') == 'starting node unreachable' else 200)
+
+
 @app.route('/api/services/checks')
 def api_service_checks():
     return jsonify(service_check.report())

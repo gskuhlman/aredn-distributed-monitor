@@ -521,6 +521,11 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       events (and `RF link to <quiet>` lines), On the Air and Node Uptime leave them out with
       `quiet=hide`. Client (`quiet.js`, `/api/nodes/quiet`): Status tiles, Link Watch and Service Checks.
       Notifications, the node page, Reports and the Event Log are unchanged.
+- [x] 134. **Node page Clock row reads fresh.** The background clock job runs every `NODE_CLOCK_HOURS`, so
+      the node time it showed was hours older than Last Seen. The row now shows the zone and offset
+      ("shows UTC (6 h ahead of Central)") and when it was read, re-reads a reading over 30 min old when
+      the page opens, and has Check now (`POST /api/node-clock/run/<name>`, open like ping). Status
+      "On the Air" Group by callsign is off by default (remembered per browser).
 
 ## Pending radio work (outside the app)
 

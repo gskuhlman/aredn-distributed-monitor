@@ -64,7 +64,7 @@ def test_only_previews_and_one_off_checks_are_open():
     # Change nothing: open without a login
     for path in ('/api/channel-map/what-if', '/api/spectrum', '/api/channel-planner', '/api/reports/airtime',
                  '/api/reports/site-matrix', '/api/rf-stats/diagnose/a/b/live', '/api/path/live',
-                 '/api/ping/w0aa-x', '/api/traceroute/w0aa-x', '/api/alerts/ack/tok', '/api/auth/login',
+                 '/api/ping/w0aa-x', '/api/traceroute/w0aa-x', '/api/node-clock/run/w0aa-x', '/api/alerts/ack/tok', '/api/auth/login',
                  '/api/changes'):
         assert auth._open(path), path
     # Scans, job runs, refreshes, SSH reads, deletes and settings: login

@@ -20,7 +20,13 @@ const Tape = {
     init() {
         if (!document.getElementById('tape-report')) return;
         document.getElementById('tape-refresh').addEventListener('click', () => this.load());
-        document.getElementById('tape-group').addEventListener('change', () => this.render());
+        // Off by default; the choice is remembered in this browser.
+        const group = document.getElementById('tape-group');
+        try { group.checked = localStorage.getItem('tape-group') === '1'; } catch (e) { /* private mode */ }
+        group.addEventListener('change', () => {
+            try { localStorage.setItem('tape-group', group.checked ? '1' : '0'); } catch (e) { /* private mode */ }
+            this.render();
+        });
         R7.onShow('status', null, () => this.load());
     },
 
