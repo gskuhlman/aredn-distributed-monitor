@@ -108,3 +108,4 @@ def test_api_refused_token_is_reported_without_the_token(mesh, tmp_path, monkeyp
     assert syslog_rx.pull_commdeck(NOW, _ApiSession([], status=401)) == 0
     err = syslog_rx.status()['commdeck']['error']
     assert '401' in err and 'secret-token' not in err
+    assert syslog_rx.status()['commdeck']['mode'] == 'open (API failing)'

@@ -349,13 +349,21 @@ def pull_commdeck(now=None, session=None):
         try:
             added = pull_commdeck_api(token, ca, now, session)
         except Exception as exc:
-            _commdeck['error'] = f'{type(exc).__name__}: {exc}'[:200].replace(token, '***')
-            logger.info('CommDeck API pull failed: %s', _commdeck['error'])
-            return 0
+            err = f'{type(exc).__name__}: {exc}'.replace(token, '***')[:200]
+            logger.info('CommDeck API pull failed: %s', err)
+            # Keep the logs coming from the open feed until the API works.
+            added = _pull_open(now, session)
+            _commdeck.update(mode='open (API failing)', error=f'API: {err}')
+            return added
         _commdeck.update(last_ok=now.strftime(TS_FMT), error=None)
         _commdeck['added'] += added
         return added
     _commdeck['mode'] = 'open'
+    return _pull_open(now, session)
+
+
+def _pull_open(now, session=None):
+    """The dashboard's open feed (newest 2000 lines, no levels)."""
     try:
         r = (session or requests).get(f'{config.COMMDECK_URL}/api/ops/logs', timeout=(5, 30))
         r.raise_for_status()
