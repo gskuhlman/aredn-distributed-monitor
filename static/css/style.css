@@ -2854,7 +2854,9 @@ tr.site-down td { opacity: 0.65; }
 .ts-h { background: #27ae60; } .ts-d { background: #f39c12; } .ts-m { background: #c0392b; } .ts-n { background: transparent; }
 .wtape-bar .ts-n { background: #222c36; } .tape-bar .ts-n { background: #eef1f4; }
 .tape-row { margin: 1px 0; } .tape-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tape-group { font-weight: 600; margin: 8px 0 2px; color: #445; }
+.tape-group { font-weight: 600; margin: 5px 0 0; color: #445; font-size: .8rem; line-height: 1.3; border-top: 1px solid #e5e8eb; padding-top: 3px; }
+.tape-group small.form-hint { display: inline; margin: 0 0 0 6px; font-weight: 400; }
+.tape-group:first-child { border-top: 0; padding-top: 0; }
 @media (max-width: 700px) {
     .wall-grid { grid-template-columns: 1fr; } .wall-body { overflow: auto; } .wall { height: auto; }
     .wtape-row, .tape-row { grid-template-columns: 120px 1fr 38px; }
@@ -3113,3 +3115,7 @@ tr.site-down td { opacity: 0.65; }
 .deleted-node .kv-table th { text-align: left; padding: 4px 16px 4px 0; color: var(--text-secondary, #888); font-weight: 500; vertical-align: top; white-space: nowrap; }
 .deleted-node .kv-table td { padding: 4px 0; overflow-wrap: anywhere; }
 .cm-note { color: #b9770e; font-weight: 600; }
+.wall-map .leaflet-bar a { background: #273746; color: #eaecee; border-color: #1b2631; }
+.wall-map .leaflet-bar a:hover { background: #34495e; }
+.wall-map-fit { background: #273746; color: #eaecee; border: 2px solid rgba(0,0,0,0.3); border-radius: 4px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+.wall-map-fit:hover { background: #34495e; }

@@ -99,12 +99,16 @@ def test_clock_problems_in_mesh_health_and_node_api(mesh):
             ('nontp-node', now, '11:49 am', 'cst', 'none', 1, 1, 'status', None)]
     with database.get_connection() as conn:
         conn.executemany('INSERT INTO node_clock VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
-    found = {x['nodes'][0]: x for x in mesh_diagnostics.run_health_check(hours=24)['findings']
-             if x['category'] == 'timezone'}
-    assert found['utc-node']['severity'] == 'warning' and found['utc-node']['title'].startswith('Wrong time zone')
-    assert 'UTC' in found['utc-node']['detail']
-    assert found['unset-node']['title'].startswith('Clock not set')
-    assert found['nontp-node']['severity'] == 'info'
-    assert 'good-node' not in found
+    mesh.infra('utc-node', 'COL')
+    mesh.infra('nontp-node', 'COL')
+    found = [x for x in mesh_diagnostics.run_health_check(hours=24)['findings'] if x['category'] == 'timezone']
+    one = {x['nodes'][0]: x for x in found if len(x['nodes']) == 1 and not x['evidence'].get('summary')}
+    assert one['utc-node']['severity'] == 'warning' and one['utc-node']['title'].startswith('Wrong time zone')
+    assert 'UTC' in one['utc-node']['detail']
+    assert one['nontp-node']['severity'] == 'info'
+    summary = [x for x in found if x['evidence'].get('summary')]
+    assert len(summary) == 1 and summary[0]['nodes'] == ['unset-node']
+    assert 'clock not set: unset-node' in summary[0]['detail']
+    assert not any('good-node' in x['nodes'] for x in found)
     clock = app_module.app.test_client().get('/api/nodes/full/utc-node').get_json()['clock']
     assert clock['problem']['kind'] == 'zone'

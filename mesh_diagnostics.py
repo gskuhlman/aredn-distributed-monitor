@@ -1057,16 +1057,33 @@ def _check_clocks(f, scope):
     """Nodes whose clock is not on Central time or not set (node_clock.py:
     read from each node's status page every few hours)."""
     import node_clock
+    infra = set(database.get_infrastructure_node_names())
+    others = {}
     for name, row in sorted(node_clock.states().items()):
         if name not in scope:
             continue
         p = node_clock.problem(row)
         if not p:
             continue
+        if name not in infra:
+            others.setdefault(p['kind'], []).append(name)
+            continue
         f.add('info' if p['kind'] == 'no_source' else 'warning', 'timezone', f"{p['title']}: {name}", [name],
               p['detail'] + f" (read {row['checked_at']} from its {'status page' if row.get('via') == 'status' else 'SSH settings'}).",
               p['advice'], {'source': 'node_clock', 'kind': p['kind'], 'offset_minutes': row.get('offset_minutes'),
                             'zone': row.get('zone'), 'time_source': row.get('source')})
+    # Everyone else: one summary line (each node page still shows its own).
+    if others:
+        names = sorted(n for v in others.values() for n in v)
+        label = {'zone': 'wrong time zone', 'clock': 'clock not set', 'no_source': 'no time source'}
+        parts = [f"{label[k]}: {', '.join(v)}" for k, v in sorted(others.items(), key=lambda kv: kv[0] != 'zone')]
+        warn = bool(others.get('zone') or others.get('clock'))
+        f.add('warning' if warn else 'info', 'timezone',
+              f"Clock or time zone wrong on {len(names)} non-infrastructure node{'s' if len(names) != 1 else ''}",
+              names, '; '.join(parts) + '. Each node page shows its reading and the fix.',
+              "Ask the owners to set the time zone to Central (America/Chicago) by clicking the clock on the "
+              "node's status page, and an NTP server if the clock itself is wrong.",
+              {'source': 'node_clock', 'summary': True, 'by_kind': others})
 
 
 def _check_ssh(f, scope, hours):

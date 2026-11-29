@@ -46,19 +46,56 @@
     }
 
     const LINK_COLOR = { good: '#52be80', degraded: '#f0b429' };
+    const VIEW_KEY = 'wall-map-view';
+    let userMoved = false, lastNet = null;
+    function loadView() {
+        try {
+            const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null');
+            return v && isFinite(v.lat) && isFinite(v.lon) && isFinite(v.zoom) ? v : null;
+        } catch (e) { return null; }
+    }
+    function saveView() {
+        const c = lmap.getCenter();
+        try { localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.lat, lon: c.lng, zoom: lmap.getZoom() })); }
+        catch (e) { /* private mode */ }
+    }
     async function mapPlot(net) {
         await ChannelMap.ensureBase();
         const box = document.getElementById('wall-map');
         if (!lmap) {
             box.hidden = false;
             document.getElementById('wall-plot').style.display = 'none';
-            lmap = L.map(box, { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false,
-                                doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
+            // Zoom with the +/- buttons, the wheel or a pinch, drag to pan; the
+            // view is kept in this browser across the 6-hourly reloads. "Fit"
+            // goes back to the automatic view.
+            lmap = L.map(box, { zoomControl: true, attributionControl: true, keyboard: false, zoomSnap: 0.5 })
                 .setView([42.0, -91.67], 10);
             ChannelMap.addBaseLayers(lmap);
             lgroup = L.layerGroup().addTo(lmap);
             window.addEventListener('resize', () => lmap.invalidateSize());
+            const saved = loadView();
+            if (saved) { lmap.setView([saved.lat, saved.lon], saved.zoom); fitted = true; }
+            lmap.on('moveend', () => { if (userMoved) saveView(); });
+            ['zoomstart', 'dragstart'].forEach(ev => lmap.on(ev, () => { userMoved = true; }));
+            const Fit = L.Control.extend({
+                onAdd() {
+                    const b = L.DomUtil.create('button', 'wall-map-fit');
+                    b.type = 'button';
+                    b.textContent = 'Fit';
+                    b.title = 'Back to the automatic view';
+                    L.DomEvent.disableClickPropagation(b);
+                    b.addEventListener('click', () => {
+                        try { localStorage.removeItem(VIEW_KEY); } catch (e) { /* private mode */ }
+                        userMoved = false;
+                        fitted = false;
+                        mapPlot(lastNet);
+                    });
+                    return b;
+                }
+            });
+            new Fit({ position: 'topleft' }).addTo(lmap);
         }
+        lastNet = net;
         const nodes = net.nodes.filter(n => n.lat != null && n.lon != null && !n.is_link_only);
         const at = {};
         nodes.forEach(n => { at[n.id] = n; });
@@ -89,6 +126,7 @@
             lmap.invalidateSize();
             lmap.fitBounds(keep.map(n => [n.lat, n.lon]), { padding: [20, 20], maxZoom: 13 });
             fitted = true;
+            userMoved = false;
         }
     }
 

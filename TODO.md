@@ -509,6 +509,11 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       from the last 3 days): "Wrong time zone" (warning: time right but another zone, usually UTC),
       "Clock not set" (warning: offset not whole hours), "Clock has no time source" (info: on time, no
       NTP). The node page summary has a Clock row with the reading and the fix (`/api/nodes/full` `clock`).
+      Non-infrastructure nodes are one summary finding (nodes listed by problem); infrastructure nodes
+      keep one finding each.
+- [x] 132. **Wall map zoom; compact On the Air groups.** The wall map zooms (+/-, wheel, pinch) and pans;
+      the view is kept in the browser across reloads, "Fit" returns to the automatic view. Status "On the
+      Air" callsign headings are one short line, so the rows sit close together like on the wall.
 
 ## Pending radio work (outside the app)
 
