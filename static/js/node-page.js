@@ -364,7 +364,7 @@ const NodePage = {
         }
     },
 
-    /** Small map of the node's position (Leaflet and base tiles from ChannelMap). */
+    /** Small map of the node's position and its links (Leaflet and base tiles from ChannelMap). */
     async renderMap() {
         const section = document.getElementById('node-map-section');
         const node = this.data?.node || {};
@@ -375,7 +375,6 @@ const NodePage = {
             return;
         }
         section.hidden = false;
-        document.getElementById('node-map-note').textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
         try {
             await ChannelMap.ensureBase();
         } catch (err) {
@@ -385,17 +384,63 @@ const NodePage = {
         if (!this.miniMap) {
             this.miniMap = L.map('node-map', { scrollWheelZoom: false }).setView([lat, lon], 14);
             ChannelMap.addBaseLayers(this.miniMap);
-            this.miniMarker = L.circleMarker([lat, lon], { radius: 8, color: '#fff', weight: 2,
-                fillColor: '#2563eb', fillOpacity: 1 }).addTo(this.miniMap);
+            this.miniLinks = L.layerGroup().addTo(this.miniMap);
             // Section may have been hidden when the map was sized.
             setTimeout(() => this.miniMap.invalidateSize(), 50);
             document.querySelectorAll('.node-group-btn').forEach(btn =>
                 btn.addEventListener('click', () => setTimeout(() => this.miniMap.invalidateSize(), 50)));
-        } else if (this.miniMarker.getLatLng().lat !== lat || this.miniMarker.getLatLng().lng !== lon) {
-            this.miniMarker.setLatLng([lat, lon]);
-            this.miniMap.panTo([lat, lon]);
         }
-        this.miniMarker.bindTooltip(node.name || this.nodeName);
+        const firstDraw = !this.miniDrawn;
+        this.miniDrawn = true;
+        this.miniLinks.clearLayers();
+
+        const here = [lat, lon];
+        const pos = this.data.peer_positions || {};
+        const links = this.deduplicateLinks(this.data.all_links || []);
+        const fit = [here];
+        let unplaced = 0, sameSite = 0;
+        const counts = {};
+        for (const link of links) {
+            const kind = this.mapLinkKind(link.link_type);
+            counts[kind] = (counts[kind] || 0) + 1;
+            const p = pos[link._peer];
+            if (!p) { unplaced++; continue; }
+            const q = link.quality;
+            const color = kind === 'tunnel' ? '#7c3aed' : kind === 'dtd' ? '#64748b'
+                : q == null ? '#94a3b8' : q >= 80 ? '#16a34a' : q >= 50 ? '#d97706' : '#dc2626';
+            const tip = `${this.escapeHtml(link._peer)} · ${this.escapeHtml(link.link_type || '?')}`
+                + (q != null ? ` ${Math.round(q)}%` : '') + (link.snr != null ? ` · SNR ${this.escapeHtml(link.snr)} dB` : '');
+            const atSite = Math.abs(p[0] - lat) < 1e-4 && Math.abs(p[1] - lon) < 1e-4;
+            if (atSite) { sameSite++; continue; }
+            L.polyline([here, p], { color, weight: kind === 'rf' ? 3 : 2, opacity: 0.85,
+                dashArray: kind === 'tunnel' ? '6 6' : kind === 'dtd' ? '2 4' : null })
+                .bindTooltip(tip, { sticky: true }).addTo(this.miniLinks);
+            L.circleMarker(p, { radius: 5, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: 1 })
+                .bindTooltip(tip).on('click', () => { window.location.href = `/nodes/${encodeURIComponent(link._peer)}`; })
+                .addTo(this.miniLinks);
+            // Fit to the radio and cable neighbours; far tunnel ends would zoom the map out to the state.
+            if (kind !== 'tunnel') fit.push(p);
+        }
+        L.circleMarker(here, { radius: 8, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 })
+            .bindTooltip(this.escapeHtml(node.name || this.nodeName)).addTo(this.miniLinks);
+        if (firstDraw) {
+            if (fit.length > 1) this.miniMap.fitBounds(L.latLngBounds(fit), { padding: [24, 24], maxZoom: 15 });
+            else this.miniMap.setView(here, 14);
+        }
+        const parts = [`${lat.toFixed(5)}, ${lon.toFixed(5)}`];
+        const kinds = [['rf', 'RF'], ['dtd', 'DtD'], ['tunnel', 'tunnel']].filter(([k]) => counts[k])
+            .map(([k, label]) => `${counts[k]} ${label}`);
+        if (kinds.length) parts.push(kinds.join(', '));
+        if (sameSite) parts.push(`${sameSite} at the same spot`);
+        if (unplaced) parts.push(`${unplaced} with no location`);
+        document.getElementById('node-map-note').textContent = parts.join(' · ');
+    },
+
+    mapLinkKind(type) {
+        const t = String(type || '').toLowerCase();
+        if (t === 'dtd') return 'dtd';
+        if (/wireguard|tun|xlink|supernode/.test(t)) return 'tunnel';
+        return 'rf';
     },
 
     renderSummary() {

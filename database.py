@@ -1487,6 +1487,25 @@ def set_scan_boundary(name, mode):
 NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet')
 
 
+def node_positions(names):
+    """{name: [lat, lon]} for the named nodes that have a usable position."""
+    names = [n for n in set(names or ()) if n]
+    if not names:
+        return {}
+    with get_connection() as conn:
+        rows = conn.execute(f"SELECT name, lat, lon FROM nodes WHERE name IN ({', '.join('?' * len(names))})",
+                            names).fetchall()
+    out = {}
+    for r in rows:
+        try:
+            lat, lon = float(r['lat']), float(r['lon'])
+        except (TypeError, ValueError):
+            continue
+        if (lat, lon) != (0.0, 0.0) and -90 <= lat <= 90 and -180 <= lon <= 180:
+            out[r['name']] = [lat, lon]
+    return out
+
+
 def mesh_ip(name):
     """A node's mesh address (what <name>.local.mesh resolves to), as its
     neighbours list it (links.canonical_ip, newest first), else the mesh host

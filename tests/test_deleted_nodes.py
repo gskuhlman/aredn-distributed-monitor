@@ -82,3 +82,14 @@ def test_node_full_has_mesh_ip(mesh):
     mesh.link('ne5', 'hub', link_type='DtD', both=False, canonical_ip='10.251.203.211')
     d = app_module.app.test_client().get('/api/nodes/full/hub').get_json()
     assert d['mesh_ip'] == '10.251.203.211' and d['node']['ip'] == '10.222.94.153'
+
+
+def test_node_full_has_peer_positions(mesh):
+    import app as app_module
+    mesh.node('hub', lat=41.97, lon=-91.65)
+    mesh.node('far', lat=42.1, lon=-91.5)
+    mesh.node('nowhere', lat=0, lon=0)
+    mesh.link('hub', 'far')
+    mesh.link('hub', 'nowhere')
+    d = app_module.app.test_client().get('/api/nodes/full/hub').get_json()
+    assert d['peer_positions'] == {'far': [42.1, -91.5]}

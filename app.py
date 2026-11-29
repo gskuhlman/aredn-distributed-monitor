@@ -654,6 +654,7 @@ def api_get_node_full(name):
     return jsonify({
         'node': node,
         'mesh_ip': database.mesh_ip(node_name),
+        'peer_positions': database.node_positions(names - {node_name}),
         'services': database.get_node_services(node_name),
         'active_links': database.get_node_links(node_name),
         'all_links': all_links,
