@@ -526,6 +526,9 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       ("shows UTC (6 h ahead of Central)") and when it was read, re-reads a reading over 30 min old when
       the page opens, and has Check now (`POST /api/node-clock/run/<name>`, open like ping). Status
       "On the Air" Group by callsign is off by default (remembered per browser).
+- [x] 135. **Mesh and LAN address on the node page; slower clock reads allowed.** `/api/nodes/full` adds
+      `mesh_ip` (`database.mesh_ip`: neighbours' canonical IP, else the mesh host list), shown beside
+      the stored LAN (br-lan) address. Clock reads wait up to 30 s (`node_clock.FETCH_TIMEOUT`).
 
 ## Pending radio work (outside the app)
 

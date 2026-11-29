@@ -86,7 +86,10 @@ def from_uci(text):
     return {'zone': zone or None, 'central': central}
 
 
-def fetch(name, timeout=10):
+FETCH_TIMEOUT = 30      # slow nodes (the scanner waits this long too)
+
+
+def fetch(name, timeout=FETCH_TIMEOUT):
     try:
         r = requests.get(f'http://{name.lower()}.local.mesh/a/status', timeout=timeout)
         if r.status_code != 200:

@@ -1487,6 +1487,23 @@ def set_scan_boundary(name, mode):
 NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet')
 
 
+def mesh_ip(name):
+    """A node's mesh address (what <name>.local.mesh resolves to), as its
+    neighbours list it (links.canonical_ip, newest first), else the mesh host
+    list. nodes.ip is its LAN (br-lan) address."""
+    with get_connection() as conn:
+        r = conn.execute('''SELECT canonical_ip FROM links WHERE target_node = ? AND canonical_ip IS NOT NULL
+                            AND canonical_ip != '' ORDER BY last_seen DESC LIMIT 1''', (name,)).fetchone()
+        if r:
+            return r[0]
+        try:
+            r = conn.execute('SELECT ip FROM mesh_hosts WHERE LOWER(name) = ? ORDER BY last_seen DESC LIMIT 1',
+                             (name.lower(),)).fetchone()
+        except sqlite3.OperationalError:
+            r = None
+        return r[0] if r else None
+
+
 def quiet_node_names():
     with get_connection() as conn:
         return {r[0].lower() for r in conn.execute("SELECT node_name FROM node_tags WHERE tag = 'quiet'")}

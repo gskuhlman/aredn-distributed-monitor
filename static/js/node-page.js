@@ -375,7 +375,7 @@ const NodePage = {
         document.getElementById('node-summary').innerHTML = `
             <table class="info-table">
                 <tr><td>Name:</td><td>${this.escapeHtml(node.name)}</td></tr>
-                <tr><td>IP:</td><td>${this.renderNodeIpLink(node.ip)}</td></tr>
+                <tr><td>IP:</td><td>${this.renderIps(node.ip, this.data.mesh_ip)}</td></tr>
                 <tr><td>Model:</td><td>${this.escapeHtml(node.model || 'Unknown')}</td></tr>
                 <tr><td>Firmware:</td><td>${this.escapeHtml(node.firmware_version || 'Unknown')}</td></tr>
                 <tr><td>Description:</td><td>${this.escapeHtml(node.description || 'N/A')}</td></tr>
@@ -1253,6 +1253,16 @@ const NodePage = {
 
     escapeAttr(value) {
         return this.escapeHtml(value).replace(/`/g, '&#96;');
+    },
+
+    // Mesh address (<name>.local.mesh, made from the MAC) and the LAN
+    // (br-lan) address the scanner stores: both reach the same node.
+    renderIps(lan, mesh) {
+        if (!mesh || mesh === lan) return this.renderNodeIpLink(lan);
+        const hint = (t) => `<small class="form-hint" style="display:inline">${t}</small>`;
+        return `${hint('Mesh')} ${this.renderNodeIpLink(mesh)}`
+            + (lan ? ` · ${hint('LAN')} ${this.renderNodeIpLink(lan)}` : '')
+            + `<br><small>The mesh address is what ${this.escapeHtml(this.nodeName)}.local.mesh resolves to; the LAN address is the first of the block it gives to devices plugged into it.</small>`;
     },
 
     renderNodeIpLink(ip) {

@@ -73,3 +73,12 @@ def test_read_over_ssh_tag_adds_an_ssh_target(mesh):
     assert 'kf9mt-home-litebeam' in ssh_collect.targets()
     database.set_node_tag('kf9mt-home-litebeam', 'ssh', False)
     assert 'kf9mt-home-litebeam' not in ssh_collect.targets()
+
+
+def test_node_full_has_mesh_ip(mesh):
+    import app as app_module
+    mesh.node('hub', ip='10.222.94.153')
+    mesh.node('ne5')
+    mesh.link('ne5', 'hub', link_type='DtD', both=False, canonical_ip='10.251.203.211')
+    d = app_module.app.test_client().get('/api/nodes/full/hub').get_json()
+    assert d['mesh_ip'] == '10.251.203.211' and d['node']['ip'] == '10.222.94.153'
