@@ -3128,3 +3128,7 @@ tr.site-down td { opacity: 0.65; }
 .node-page .header [hidden] { display: none !important; }
 .node-page .header-controls { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
 .node-page .header-checkbox { white-space: nowrap; }
+
+/* Node page: small location map */
+.node-mini-map { height: 240px; width: 100%; max-width: 640px; border-radius: 6px; border: 1px solid var(--border-color, #ccc); }
+@media (max-width: 600px) { .node-mini-map { height: 200px; } }

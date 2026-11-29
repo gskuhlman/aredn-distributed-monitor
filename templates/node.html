@@ -78,6 +78,11 @@
                 <div id="node-summary"></div>
             </section>
 
+            <section class="node-page-section" data-group="overview" id="node-map-section" hidden>
+                <h2>Location <small id="node-map-note" class="form-hint"></small></h2>
+                <div id="node-map" class="node-mini-map"></div>
+            </section>
+
             <section class="node-page-section" data-group="overview">
                 <h2>On the Air <small class="form-hint">every poll in the last 24 h</small></h2>
                 <div id="np-tape"><p class="loading">Loading...</p></div>
@@ -305,6 +310,7 @@
     <script src="{{ url_for('static', filename='js/hygiene.js') }}"></script>
     <script src="{{ url_for('static', filename='js/new-nodes.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-extras.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/channel-map.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-prom.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-ssh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-traffic.js') }}"></script>

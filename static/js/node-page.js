@@ -183,6 +183,7 @@ const NodePage = {
             if (tagToggle) tagToggle.checked = Boolean(node[`is_${tag}`]);
         }
         this.renderSummary();
+        this.renderMap();
         this.renderNodeHealth();
         this.renderLinks();
         this.renderServices();
@@ -361,6 +362,40 @@ const NodePage = {
             if (!auto) this.showToast('error', 'Clock', err.message);
             if (btn) { btn.disabled = false; btn.textContent = 'Check now'; }
         }
+    },
+
+    /** Small map of the node's position (Leaflet and base tiles from ChannelMap). */
+    async renderMap() {
+        const section = document.getElementById('node-map-section');
+        const node = this.data?.node || {};
+        const lat = parseFloat(node.lat), lon = parseFloat(node.lon);
+        if (!section || !Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)
+            || typeof ChannelMap === 'undefined') {
+            if (section) section.hidden = true;
+            return;
+        }
+        section.hidden = false;
+        document.getElementById('node-map-note').textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        try {
+            await ChannelMap.ensureBase();
+        } catch (err) {
+            document.getElementById('node-map').innerHTML = '<p class="log-empty">The map library could not be loaded.</p>';
+            return;
+        }
+        if (!this.miniMap) {
+            this.miniMap = L.map('node-map', { scrollWheelZoom: false }).setView([lat, lon], 14);
+            ChannelMap.addBaseLayers(this.miniMap);
+            this.miniMarker = L.circleMarker([lat, lon], { radius: 8, color: '#fff', weight: 2,
+                fillColor: '#2563eb', fillOpacity: 1 }).addTo(this.miniMap);
+            // Section may have been hidden when the map was sized.
+            setTimeout(() => this.miniMap.invalidateSize(), 50);
+            document.querySelectorAll('.node-group-btn').forEach(btn =>
+                btn.addEventListener('click', () => setTimeout(() => this.miniMap.invalidateSize(), 50)));
+        } else if (this.miniMarker.getLatLng().lat !== lat || this.miniMarker.getLatLng().lng !== lon) {
+            this.miniMarker.setLatLng([lat, lon]);
+            this.miniMap.panTo([lat, lon]);
+        }
+        this.miniMarker.bindTooltip(node.name || this.nodeName);
     },
 
     renderSummary() {
