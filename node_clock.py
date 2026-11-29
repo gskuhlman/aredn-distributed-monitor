@@ -86,7 +86,7 @@ def from_uci(text):
     return {'zone': zone or None, 'central': central}
 
 
-FETCH_TIMEOUT = 30      # slow nodes (the scanner waits this long too)
+FETCH_TIMEOUT = (5, 30)  # connect, read: slow nodes get 30 s to send the page
 
 
 def fetch(name, timeout=FETCH_TIMEOUT):
