@@ -47,7 +47,7 @@
 
     const LINK_COLOR = { good: '#52be80', degraded: '#f0b429' };
     const VIEW_KEY = 'wall-map-view';
-    let userMoved = false, lastNet = null;
+    let userMoved = false, autoMoving = false, lastNet = null;
     function loadView() {
         try {
             const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null');
@@ -76,7 +76,7 @@
             const saved = loadView();
             if (saved) { lmap.setView([saved.lat, saved.lon], saved.zoom); fitted = true; }
             lmap.on('moveend', () => { if (userMoved) saveView(); });
-            ['zoomstart', 'dragstart'].forEach(ev => lmap.on(ev, () => { userMoved = true; }));
+            ['zoomstart', 'dragstart'].forEach(ev => lmap.on(ev, () => { if (!autoMoving) userMoved = true; }));
             const Fit = L.Control.extend({
                 onAdd() {
                     const b = L.DomUtil.create('button', 'wall-map-fit');
@@ -124,7 +124,10 @@
             let keep = nodes.filter(n => km(n) <= FIT_KM);
             if (keep.length < 2) keep = nodes;
             lmap.invalidateSize();
+            autoMoving = true;          // the automatic fit is not the viewer's choice: not saved
+            lmap.once('moveend', () => { autoMoving = false; });
             lmap.fitBounds(keep.map(n => [n.lat, n.lon]), { padding: [20, 20], maxZoom: 13 });
+            setTimeout(() => { autoMoving = false; }, 1500);
             fitted = true;
             userMoved = false;
         }
