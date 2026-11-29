@@ -27,6 +27,8 @@ signal and its gap to that receiver's weakest neighbour both drop.
 
 Infrastructure radios (towers) are refused: their power is never cut; the
 fix belongs at the non-infrastructure end, as everywhere else in the app.
+Admins can still run it on one (allow_infra): every client of a sector
+loses the same dB, so it's for cases like an over-powered backbone.
 AREDN sysinfo doesn't report TX power, so cuts are relative dB; the stored
 `rf_txpower` column is used for display when a firmware ever reports it.
 """
@@ -234,9 +236,12 @@ def _evaluate(neighbours, cut, min_snr, margin):
     return rows
 
 
-def advise(node_name, cut_db=None, hours=24):
+def advise(node_name, cut_db=None, hours=24, allow_infra=False):
     """Predicted neighbour SNR after a TX power cut on node_name. Without
-    cut_db: the curve for 0..MAX_CUT_DB and the suggested safe cut."""
+    cut_db: the curve for 0..MAX_CUT_DB and the suggested safe cut.
+    allow_infra (admins): advise an infrastructure radio too instead of
+    refusing it; the clients that could be cut instead still come back
+    as `alternatives`, and `admin_override` is set."""
     name = (node_name or '').strip().lower()
     min_snr, margin = config.POWER_ADVISOR_MIN_SNR, config.POWER_ADVISOR_MARGIN_DB
     stale_after = ld._stale_after_seconds()
@@ -280,12 +285,14 @@ def advise(node_name, cut_db=None, hours=24):
             alternatives = [{'node': o['node'], 'snr_at_us': o['snr'], 'signal_at_us': o['signal'],
                              'target_cut_db': max(0, round(o['snr'] - ld.TARGET_SNR))}
                             for o in sorted(heard, key=lambda o: -o['snr']) if o['node'] not in infra]
-            return {**base, 'refused': True,
-                    'reason': f'{name} is infrastructure: its TX power is never cut. Fix near-far problems at '
-                              'the non-infrastructure end (lower that radio\'s power, re-aim it, or use a '
-                              'lower-gain antenna there).',
-                    'neighbours': _evaluate(neighbours, 0, min_snr, margin),
-                    'alternatives': alternatives}
+            if not allow_infra:
+                return {**base, 'refused': True,
+                        'reason': f'{name} is infrastructure: its TX power is never cut. Fix near-far problems at '
+                                  'the non-infrastructure end (lower that radio\'s power, re-aim it, or use a '
+                                  'lower-gain antenna there).',
+                        'neighbours': _evaluate(neighbours, 0, min_snr, margin),
+                        'alternatives': alternatives}
+            base = {**base, 'admin_override': True, 'alternatives': alternatives}
         if not any(n['snr'] is not None for n in neighbours):
             return {**base, 'refused': False, 'neighbours': [], 'curve': [], 'suggested_cut_db': None,
                     'near_far': [], 'reason': f'No RF neighbour reports hearing {name} in the last {hours} h.'}

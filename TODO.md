@@ -541,6 +541,9 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       Nodes list: the Details button and inline panel are gone (the node page has everything, plus a
       1H/6H/12H/24H range on its charts); the node name opens /nodes/<name>, whose title and Name row
       carry the QRZ lookup.
+- [x] 137. **Power advisor for admins on infrastructure radios.** `power_advisor.advise(allow_infra=)`;
+      the API passes `auth.is_admin()`. Admins get the full advisor with a warning (a tower cut costs every
+      link the same dB) and the clients that could be cut instead; everyone else is still refused.
 
 ## Pending radio work (outside the app)
 

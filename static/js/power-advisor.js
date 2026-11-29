@@ -96,7 +96,20 @@ const PowerAdvisor = {
             document.getElementById('pa-cut').addEventListener('input', e => this.onSlide(e.target.value));
             this.renderChart();
         }
-        document.getElementById('pa-body').innerHTML = this.renderAction() + this.renderTable() + this.renderNearFar();
+        document.getElementById('pa-body').innerHTML = this.renderOverride() + this.renderAction() + this.renderTable() + this.renderNearFar();
+    },
+
+    /** Admins on an infrastructure radio: say so, and list the clients that could be cut instead. */
+    renderOverride() {
+        const d = this.data;
+        if (!d.admin_override) return '';
+        const alts = (d.alternatives || []).map(a =>
+            `<li><a href="/nodes/${encodeURIComponent(a.node)}?power_cut=${encodeURIComponent(a.target_cut_db)}#power-advisor">${this.esc(a.node)}</a>:
+            heard here at ${this.esc(a.snr_at_us)} dB${a.target_cut_db ? ` · about ${this.esc(a.target_cut_db)} dB above the ${this.esc(d.thresholds.target_snr)} dB target` : ''}</li>`).join('');
+        return `<p class="node-warning">${this.esc(d.node)} is an infrastructure radio. You can see this because you're an admin;
+            others can't. Lowering a tower radio's power costs every one of its links the same dB, so use it for an over-powered
+            backbone or sector. For one loud client, lower that client's power instead.</p>
+            ${alts ? `<details class="pa-howto"><summary>Clients this radio hears (cut one of them instead)</summary><ul class="diag-evidence">${alts}</ul></details>` : ''}`;
     },
 
     /** The one thing to do for the chosen cut, in words. */

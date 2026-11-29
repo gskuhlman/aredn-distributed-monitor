@@ -1761,14 +1761,14 @@ def api_antenna_aim():
 def api_power_advisor(node):
     """Predicted neighbour SNR after a TX power cut (?cut_db=, ?hours=24).
     Without cut_db: the 0..20 dB curve and the largest safe cut. Refuses
-    infrastructure radios (their power is never cut)."""
+    infrastructure radios (their power is never cut) unless an admin asks."""
     try:
         hours = max(1, min(24 * 31, int(request.args.get('hours', 24))))
         cut = request.args.get('cut_db')
         cut = float(cut) if cut not in (None, '') else None
     except (TypeError, ValueError):
         return jsonify({'error': 'hours and cut_db must be numbers'}), 400
-    result = power_advisor.advise(node, cut_db=cut, hours=hours)
+    result = power_advisor.advise(node, cut_db=cut, hours=hours, allow_infra=auth.is_admin())
     if result.get('error'):
         return jsonify(result), 404
     return jsonify(result)

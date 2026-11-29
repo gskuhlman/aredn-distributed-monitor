@@ -487,3 +487,4 @@ Infrastructure nodes (towers/high sites, marked like Selected nodes) appear as a
   `iperf_one_way_failing` after 3 failures in a row one way while the reverse works.
 - The Nodes list has no inline Details panel any more: the node name links to /nodes/<name>; QRZ lookup is
   on the node page (`NodePage.qrzLink`).
+- Power advisor: infrastructure radios are refused unless `auth.is_admin()` (then `admin_override`).
