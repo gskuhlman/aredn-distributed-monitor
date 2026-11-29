@@ -424,8 +424,14 @@ const NodePage = {
         L.circleMarker(here, { radius: 8, color: '#fff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 })
             .bindTooltip(this.escapeHtml(node.name || this.nodeName)).addTo(this.miniLinks);
         if (firstDraw) {
-            if (fit.length > 1) this.miniMap.fitBounds(L.latLngBounds(fit), { padding: [24, 24], maxZoom: 15 });
-            else this.miniMap.setView(here, 14);
+            // Fit once the map has its real size (it was created while the section was hidden).
+            const fitNow = () => {
+                this.miniMap.invalidateSize();
+                if (fit.length > 1) this.miniMap.fitBounds(L.latLngBounds(fit), { padding: [24, 24], maxZoom: 15 });
+                else this.miniMap.setView(here, 14);
+            };
+            fitNow();
+            requestAnimationFrame(() => setTimeout(fitNow, 60));
         }
         const parts = [`${lat.toFixed(5)}, ${lon.toFixed(5)}`];
         const kinds = [['rf', 'RF'], ['dtd', 'DtD'], ['tunnel', 'tunnel']].filter(([k]) => counts[k])
