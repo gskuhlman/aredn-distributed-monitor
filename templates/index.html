@@ -1900,14 +1900,19 @@
                                             on a two-radio node such as a hAP ac2/ac3), not a <code>wlan0.sta1</code> line; that one is a backbone
                                             AP's per-link interface and can't scan.</li>
                                         <li>Scan: <code>iw dev wlan0 scan</code>. If it answers "Not supported", the radio is the AP end of a
-                                            point-to-point link (Mesh PtP / PtMP); use <code>iw dev wlan0 scan ap-force</code> instead.</li>
+                                            point-to-point link (Mesh PtP / PtMP): scan from the station end of that link instead (see the
+                                            warning below).</li>
                                         <li>Paste the whole output into <em>Import scan text</em> below, with the radio's name in the box above, then
                                             click <em>Import for this radio</em>. To keep it as a file first:
-                                            <code>iw dev wlan0 scan ap-force &gt; /tmp/scan.txt</code>, then <code>cat /tmp/scan.txt</code>.</li>
+                                            <code>iw dev wlan0 scan &gt; /tmp/scan.txt</code>, then <code>cat /tmp/scan.txt</code>.</li>
                                     </ol>
                                     <p class="form-hint">A scan takes about 10 seconds, and the radio's links blip while it listens on other channels,
-                                        so do backbones at a quiet time. Both ends of a backbone scan this way: the station end with a plain
-                                        <code>scan</code>, the AP end with <code>ap-force</code> (tested Nov 30 on the MMC, EOC and COL dishes).
+                                        so do backbones at a quiet time. The station end of a backbone scans with a plain <code>scan</code>
+                                        (tested Nov 30 on the EOC and COL dishes).
+                                        <strong>Avoid <code>iw dev wlan0 scan ap-force</code> on a backbone's AP end:</strong> on Nov 30 it
+                                        stopped the MMC dish's beacons and the MMC&ndash;EOC link stayed down for 35 minutes, through AREDN's
+                                        own resets, until WiFi on that dish was restarted. If you must, do it in a maintenance window with
+                                        someone ready to restart WiFi or reboot the radio.
                                         Mesh-mode (adhoc) radios such as the Collins sectors and the omnis only report their own channel
                                         with <code>iw</code>, so use AREDN's own scan page for those (node page &rarr; Tools &rarr; WiFi Scan)
                                         and paste its page text below. On a station-mode radio that page lists connected stations only,
