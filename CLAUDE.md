@@ -488,3 +488,4 @@ Infrastructure nodes (towers/high sites, marked like Selected nodes) appear as a
 - The Nodes list has no inline Details panel any more: the node name links to /nodes/<name>; QRZ lookup is
   on the node page (`NodePage.qrzLink`).
 - Power advisor: infrastructure radios are refused unless `auth.is_admin()` (then `admin_override`).
+- Operator names: `users.name` is private; it's shown publicly (node page, after QRZ) only when `show_name` is on (`users.shown_name()`).

@@ -166,7 +166,7 @@ const NodePage = {
         const title = document.getElementById('node-page-title');
         title.textContent = node.name;
         const qrz = this.qrzLink(node.name);
-        if (qrz) title.insertAdjacentHTML('beforeend', ` <small class="node-qrz">${qrz}</small>`);
+        if (qrz) title.insertAdjacentHTML('beforeend', ` <small class="node-qrz">${qrz}${this.operatorName(' ')}</small>`);
         const scanButton = document.getElementById('node-scan-now');
         if (scanButton && node.is_link_only) {
             scanButton.disabled = true;
@@ -498,6 +498,12 @@ const NodePage = {
             title="Look up ${this.escapeHtml(c)} on QRZ.com">QRZ ${this.escapeHtml(c)}</a>`;
     },
 
+    /** The operator's name after the QRZ lookup, when they chose to show it (Account page). */
+    operatorName(sep) {
+        const name = this.data && this.data.operator && this.data.operator.name;
+        return name ? `${sep}<span class="node-operator" title="Operator of ${this.escapeHtml(this.data.operator.callsign.toUpperCase())}">${this.escapeHtml(name)}</span>` : '';
+    },
+
     renderSummary() {
         const node = this.data.node;
         // Old clock reading (over 30 min): read it again once, in the background.
@@ -509,7 +515,7 @@ const NodePage = {
         }
         document.getElementById('node-summary').innerHTML = `
             <table class="info-table">
-                <tr><td>Name:</td><td>${this.escapeHtml(node.name)}${this.qrzLink(node.name) ? ` · ${this.qrzLink(node.name)}` : ''}</td></tr>
+                <tr><td>Name:</td><td>${this.escapeHtml(node.name)}${this.qrzLink(node.name) ? ` · ${this.qrzLink(node.name)}${this.operatorName(' ')}` : ''}</td></tr>
                 <tr><td>IP:</td><td>${this.renderIps(node.ip, this.data.mesh_ip)}</td></tr>
                 <tr><td>Model:</td><td>${this.escapeHtml(node.model || 'Unknown')}</td></tr>
                 <tr><td>Firmware:</td><td>${this.escapeHtml(node.firmware_version || 'Unknown')}</td></tr>

@@ -672,7 +672,21 @@ def api_get_node_full(name):
         'peer_reach': reach_map,
         'identity': mac_identity.identify(node_name) if mac_identity.is_mac_name(node_name) else None,
         'clock': node_clock.node_state(node_name),
+        'operator': _node_operator(node_name),
     })
+
+
+def _node_operator(node_name):
+    """{callsign, name} for the callsign that starts the node name; name only
+    when its user chose to show it (users.shown_name), else None."""
+    cs = users.callsign_of(node_name)
+    if not cs:
+        return None
+    try:
+        return {'callsign': cs, 'name': users.shown_name(cs)}
+    except Exception as exc:
+        logger.warning("Operator name for %s: %s", node_name, exc)
+        return {'callsign': cs, 'name': None}
 
 
 # ---- Round 2 routes (TODO #29-46) ----

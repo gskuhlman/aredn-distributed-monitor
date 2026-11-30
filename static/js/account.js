@@ -39,6 +39,8 @@ const Account = {
         document.getElementById('adm-add').addEventListener('click', () => this.addUser());
         const list = document.getElementById('adm-users');
         list.addEventListener('change', (e) => {
+            const named = e.target.closest('[data-name-cs]');
+            if (named) return this.setName(named.dataset.nameCs, named.value, named);
             const el = e.target.closest('[data-flag]');
             if (el) this.setFlag(el.dataset.cs, el.dataset.flag, el.checked, el);
         });
@@ -91,6 +93,7 @@ const Account = {
             const u = d.user;
             document.getElementById('acct-me-cs').textContent = `${u.callsign.toUpperCase()} · ${u.nodes.length} node${u.nodes.length === 1 ? '' : 's'}`;
             document.getElementById('me-name').value = u.name || '';
+            document.getElementById('me-show-name').checked = !!u.show_name;
             document.getElementById('me-email').value = u.email;
             document.getElementById('me-ntfy').value = u.ntfy_topic;
             document.getElementById('me-enabled').checked = u.alerts_enabled;
@@ -119,6 +122,7 @@ const Account = {
         const msg = document.getElementById('me-msg');
         const body = {
             name: document.getElementById('me-name').value.trim(),
+            show_name: document.getElementById('me-show-name').checked,
             email: document.getElementById('me-email').value.trim(),
             ntfy_topic: document.getElementById('me-ntfy').value.trim(),
             alerts_enabled: document.getElementById('me-enabled').checked,
@@ -179,10 +183,11 @@ const Account = {
         const rows = this.users.filter(u => !q || u.callsign.includes(q) || (u.name || '').toLowerCase().includes(q) || u.nodes.some(n => n.includes(q)));
         const me = this.status.callsign;
         document.getElementById('adm-users').innerHTML = `<div class="table-scroll-wrapper"><table class="info-table diag-table">
-            <thead><tr><th>Callsign</th><th>Name</th><th>Nodes</th><th>Password</th><th>Admin</th><th>Infra team</th><th>Alerts to</th><th>Last login</th><th></th></tr></thead>
+            <thead><tr><th>Callsign</th><th>Name</th><th title="Name shown on the user's node pages">Shown</th><th>Nodes</th><th>Password</th><th>Admin</th><th>Infra team</th><th>Alerts to</th><th>Last login</th><th></th></tr></thead>
             <tbody>${rows.map(u => `<tr>
                 <td><strong>${this.esc(u.callsign.toUpperCase())}</strong>${u.callsign === me ? ' <small>(you)</small>' : ''}</td>
-                <td>${this.esc(u.name || '')}</td>
+                <td><input class="form-input acct-name-input" data-name-cs="${this.esc(u.callsign)}" value="${this.esc(u.name || '')}" placeholder="Name" aria-label="Name for ${this.esc(u.callsign.toUpperCase())}"></td>
+                <td><input type="checkbox" data-flag="show_name" data-cs="${this.esc(u.callsign)}"${u.show_name ? ' checked' : ''} aria-label="Show the name on node pages"></td>
                 <td title="${this.esc(u.nodes.join(', '))}">${u.nodes.length || '<small>none</small>'}</td>
                 <td class="acct-pw-cell">${u.has_password ? '<span class="svc-alerts svc-alerts-on">set</span>' : '<span class="svc-alerts svc-alerts-ignored">none</span>'}
                     <button class="btn btn-small btn-secondary" data-act="pw" data-cs="${this.esc(u.callsign)}">${u.has_password ? 'Reset' : 'Set'}</button>
@@ -201,10 +206,22 @@ const Account = {
         const msg = document.getElementById('adm-msg');
         try {
             await this.json(`/api/users/${encodeURIComponent(cs)}`, 'PATCH', { [flag]: value });
-            msg.textContent = `${cs.toUpperCase()}: ${flag === 'is_admin' ? 'admin' : 'infra team'} ${value ? 'on' : 'off'}.`;
+            const label = { is_admin: 'admin', infra_team: 'infra team', show_name: 'name shown on node pages' }[flag] || flag;
+            msg.textContent = `${cs.toUpperCase()}: ${label} ${value ? 'on' : 'off'}.`;
             const u = this.users.find(x => x.callsign === cs);
             if (u) u[flag] = value;
         } catch (e) { el.checked = !value; msg.textContent = e.message; }
+    },
+
+    async setName(cs, value, el) {
+        const msg = document.getElementById('adm-msg');
+        try {
+            const d = await this.json(`/api/users/${encodeURIComponent(cs)}`, 'PATCH', { name: value.trim() });
+            const u = this.users.find(x => x.callsign === cs);
+            if (u) u.name = d.user.name;
+            el.value = d.user.name;
+            msg.textContent = `${cs.toUpperCase()}: name ${d.user.name ? `set to ${d.user.name}` : 'cleared'}${d.user.show_name ? ' (shown on node pages)' : ' (not shown until "Shown" is ticked)'}.`;
+        } catch (e) { msg.textContent = e.message; }
     },
 
     userAction(act, cs, btn) {

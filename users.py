@@ -13,7 +13,9 @@ infrastructure team settings). `is_admin` users have the same powers as the
 admin password (auth.py); admins grant and remove admin power.
 
 Contact details (e-mail, ntfy topic) are returned only to the user and to
-admins, never in public reads, CouchDB or logs. Passwords are salted hashes.
+admins, never in public reads, CouchDB or logs. The name is private too,
+unless show_name is on (the user or an admin turns it on): then shown_name()
+gives it to the node page, next to the callsign's QRZ lookup. Passwords are salted hashes.
 """
 
 import json
@@ -61,6 +63,9 @@ def ensure_tables():
         cols = {r[1] for r in conn.execute('PRAGMA table_info(users)')}
         if 'name' not in cols:
             conn.execute('ALTER TABLE users ADD COLUMN name TEXT')
+        if 'show_name' not in cols:
+            # Opt-in: a name stays private until the user (or an admin) chooses to show it.
+            conn.execute('ALTER TABLE users ADD COLUMN show_name INTEGER NOT NULL DEFAULT 0')
     _tables_ready = True
 
 
@@ -102,7 +107,7 @@ def _public(r, nodes=None, private=False):
             groups = json.loads(r['infra_groups']) if r['infra_groups'] else list(DEFAULT_INFRA_GROUPS)
         except ValueError:
             groups = list(DEFAULT_INFRA_GROUPS)
-        u.update({'name': r['name'] or '', 'email': r['email'] or '', 'ntfy_topic': r['ntfy_topic'] or '',
+        u.update({'name': r['name'] or '', 'show_name': bool(r['show_name']), 'email': r['email'] or '', 'ntfy_topic': r['ntfy_topic'] or '',
                   'alerts_enabled': bool(r['alerts_enabled']), 'infra_groups': groups,
                   'infra_min_severity': r['infra_min_severity'] or 'warning',
                   'created_at': r['created_at'], 'last_login': r['last_login']})
@@ -215,6 +220,8 @@ def update(callsign, data, as_admin=False):
     if 'name' in data:
         name = ' '.join(str(data['name'] or '').split())[:80]
         sets.append('name = ?'); vals.append(name or None)
+    if 'show_name' in data:
+        sets.append('show_name = ?'); vals.append(1 if data['show_name'] else 0)
     if 'email' in data:
         email = str(data['email'] or '').strip()
         if email and not EMAIL_RE.match(email):
@@ -246,6 +253,18 @@ def update(callsign, data, as_admin=False):
     with database.get_connection() as conn:
         n = conn.execute(f'UPDATE users SET {", ".join(sets)} WHERE callsign = ?', vals + [cs]).rowcount
     return (get(cs, private=True), None) if n else (None, 'No such user')
+
+
+def shown_name(callsign):
+    """The operator name to show publicly next to a callsign, or None: only
+    when a name is set and the user (or an admin) turned on show_name."""
+    cs = (callsign or '').strip().lower()
+    if not cs:
+        return None
+    ensure_tables()
+    with database.get_connection() as conn:
+        r = conn.execute('SELECT name, show_name FROM users WHERE callsign = ?', (cs,)).fetchone()
+    return r[0] if r and r[1] and r[0] else None
 
 
 def is_admin(callsign):

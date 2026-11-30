@@ -544,6 +544,10 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 - [x] 137. **Power advisor for admins on infrastructure radios.** `power_advisor.advise(allow_infra=)`;
       the API passes `auth.is_admin()`. Admins get the full advisor with a warning (a tower cut costs every
       link the same dB) and the clients that could be cut instead; everyone else is still refused.
+- [x] 138. **Operator name next to the QRZ lookup.** `users.show_name` (opt-in, default off: the 27 names
+      already entered stay private). The user ticks "Show my name ..." on the Account page; an admin edits
+      any user's name and "Shown" in the users table. `/api/nodes/full` returns `operator` {callsign, name}
+      via `users.shown_name()`; node-page.js shows it after the QRZ pill and in the Name row.
 
 ## Pending radio work (outside the app)
 
