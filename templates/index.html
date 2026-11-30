@@ -1896,18 +1896,22 @@
                                     <summary>Scan from the command line (SSH)</summary>
                                     <ol class="ws-cli-steps">
                                         <li>Log in to the radio: <code>ssh -p 2222 root@&lt;node&gt;.local.mesh</code> (AREDN's SSH port is 2222).</li>
-                                        <li>Find the 5 GHz interface: <code>iw dev</code>. It's usually <code>wlan0</code>; on a two-radio node
-                                            (such as a hAP ac2/ac3) the 5 GHz one is often <code>wlan1</code>. Check its <code>channel</code> line.</li>
-                                        <li>Scan: <code>iw dev wlan0 scan</code>. If it answers "Operation not supported", the radio is in AP mode
-                                            (a sector or a backbone's far end); use <code>iw dev wlan0 scan ap-force</code> instead.</li>
+                                        <li>Find the 5 GHz interface: <code>iw dev</code>. Use the plain <code>wlan0</code> (or <code>wlan1</code>
+                                            on a two-radio node such as a hAP ac2/ac3), not a <code>wlan0.sta1</code> line; that one is a backbone
+                                            AP's per-link interface and can't scan.</li>
+                                        <li>Scan: <code>iw dev wlan0 scan</code>. If it answers "Not supported", the radio is the AP end of a
+                                            point-to-point link (Mesh PtP / PtMP); use <code>iw dev wlan0 scan ap-force</code> instead.</li>
                                         <li>Paste the whole output into <em>Import scan text</em> below, with the radio's name in the box above, then
                                             click <em>Import for this radio</em>. To keep it as a file first:
                                             <code>iw dev wlan0 scan ap-force &gt; /tmp/scan.txt</code>, then <code>cat /tmp/scan.txt</code>.</li>
                                     </ol>
-                                    <p class="form-hint">A scan takes a few seconds, and the radio's links blip while it listens on other channels,
-                                        so do backbones at a quiet time. Radios set to a point-to-point or point-to-multipoint station mode can't
-                                        scan at all; scan from the radio at the other end of the link instead. AREDN's own scan page
-                                        (node page &rarr; Tools &rarr; WiFi Scan) does the same thing, and its page text can be pasted below too.</p>
+                                    <p class="form-hint">A scan takes about 10 seconds, and the radio's links blip while it listens on other channels,
+                                        so do backbones at a quiet time. Both ends of a backbone scan this way: the station end with a plain
+                                        <code>scan</code>, the AP end with <code>ap-force</code> (tested Nov 30 on the MMC, EOC and COL dishes).
+                                        Mesh-mode (adhoc) radios such as the Collins sectors and the omnis only report their own channel
+                                        with <code>iw</code>, so use AREDN's own scan page for those (node page &rarr; Tools &rarr; WiFi Scan)
+                                        and paste its page text below. On a station-mode radio that page lists connected stations only,
+                                        not a real sweep.</p>
                                 </details>
                                 <details class="diag-details">
                                     <summary>Import scan text</summary>
