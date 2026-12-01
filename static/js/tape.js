@@ -15,14 +15,14 @@ const Tape = {
 
     arrow(state) {
         const a = this.ARROWS[state];
-        return a ? ` <span class="scan-arrow scan-${state}" title="${a[1]}" aria-label="${a[1]}">${a[0]}</span>` : '';
+        return a ? `<span class="scan-arrow scan-${state}" title="${a[1]}" aria-label="${a[1]}">${a[0]}</span>` : '<span class="scan-arrow"></span>';
     },
 
     row(n) {
         const title = `${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '% heard'} · ${n.polls} polls · last ${n.last || '—'}`
             + (n.permanent ? ' · permanent node' : '');
-        return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}${this.arrow(n.scan_state)}${n.permanent && !n.last_ok ? ' <small class="form-hint">off the air</small>' : ''}</span>
-            <span class="tape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
+        return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}${n.permanent && !n.last_ok ? ' <small class="form-hint">off the air</small>' : ''}</span>
+            ${this.arrow(n.scan_state)}<span class="tape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
             <span class="tape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span></div>`;
     },
 
@@ -44,6 +44,9 @@ const Tape = {
         R7.onShow('status', null, () => this.load());
         // Refresh the arrows after each scan, once that scan counts as complete
         // (tape.py waits SCAN_SETTLE_SECONDS), while the list is on screen.
+        setInterval(() => {
+            if (document.visibilityState === 'visible' && document.getElementById('status-view')?.classList.contains('active')) this.load();
+        }, 60000);
         document.addEventListener('scan-complete', () => setTimeout(() => {
             const el = document.getElementById('tape-report');
             if (el && el.offsetParent !== null) this.load();

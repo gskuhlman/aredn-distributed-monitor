@@ -7,7 +7,7 @@
  * when the Status page is opened and every two minutes while it is shown.
  */
 const StatusTiles = {
-    REFRESH_MS: 120000,
+    REFRESH_MS: 60000,
     health: null,
     uptime: null,
     last: null,

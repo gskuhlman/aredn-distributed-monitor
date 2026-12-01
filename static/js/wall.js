@@ -165,12 +165,20 @@
         svg.innerHTML = lines.join('') + dots.join('');
     }
 
+    // Same arrows as the Status page (tape.py scan_state, last two scans).
+    function scanArrow(state) {
+        const a = { up: ['&#9650;', 'Heard on the last scan'],
+                    missed: ['&#9654;', 'Not heard on the last scan, heard on the one before'],
+                    down: ['&#9660;', 'Not heard on the last two scans'] }[state];
+        return a ? `<span class="scan-arrow scan-${state}" title="${a[1]}">${a[0]}</span>` : '<span class="scan-arrow"></span>';
+    }
+
     function tape(data) {
         document.getElementById('wall-headline').textContent = data.headline ? data.headline.text : '';
         const el = document.getElementById('wall-tape');
         const rows = data.nodes.slice().sort((a, b) => (b.is_infrastructure - a.is_infrastructure) || a.name.localeCompare(b.name));
         el.innerHTML = rows.map(n => `<div class="wtape-row"><span class="wtape-name${n.is_infrastructure ? ' infra' : ''}">${esc(n.name)}</span>
-            <span class="wtape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
+            ${scanArrow(n.scan_state)}<span class="wtape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
             <span class="wtape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span></div>`).join('');
     }
 

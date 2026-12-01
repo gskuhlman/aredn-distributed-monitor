@@ -15,6 +15,9 @@ const NodeUptime = {
         document.getElementById('nu-all')?.addEventListener('change', () => this.render());
         document.querySelector('.tab-btn[data-tab="status"]')?.addEventListener('click', () => this.load());
         if (document.getElementById('status-view')?.classList.contains('active')) this.load();
+        setInterval(() => {
+            if (document.visibilityState === 'visible' && document.getElementById('status-view')?.classList.contains('active')) this.load();
+        }, 60000);
     },
 
     query() {

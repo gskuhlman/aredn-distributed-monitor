@@ -2860,14 +2860,14 @@ tr.site-down td { opacity: 0.65; }
 .wp-empty { fill: #98a6b4; font-size: 16px; }
 .wall-foot { font-size: .8rem; color: #6c7a89; } .wall-foot a { color: #85c1e9; }
 
-.wtape-row, .tape-row { display: grid; grid-template-columns: 220px 1fr 44px; align-items: center; gap: 8px; font-size: .85rem; }
+.wtape-row, .tape-row { display: grid; grid-template-columns: 220px 14px 1fr 44px; align-items: center; gap: 8px; font-size: .85rem; }
 .wtape-name.infra { color: #85c1e9; font-weight: 600; }
 .wtape-bar, .tape-bar { display: flex; height: 12px; }
 .wtape-bar i, .tape-bar i { flex: 1; min-width: 0; }
 .wtape-pct, .tape-pct { text-align: right; font-variant-numeric: tabular-nums; }
 .ts-h { background: #27ae60; } .ts-d { background: #f39c12; } .ts-m { background: #c0392b; } .ts-n { background: transparent; }
 .ts-o { background: repeating-linear-gradient(135deg, #c0392b 0 2px, #e6b0aa 2px 4px); }
-.scan-arrow { font-size: .75em; margin-left: 4px; }
+.scan-arrow { font-size: .8em; text-align: center; line-height: 1; }
 .scan-up { color: #27ae60; } .scan-missed { color: #e67e22; } .scan-down { color: #c0392b; }
 .wtape-bar .ts-n { background: #222c36; } .tape-bar .ts-n { background: #eef1f4; }
 .tape-row { margin: 1px 0; } .tape-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2876,7 +2876,7 @@ tr.site-down td { opacity: 0.65; }
 .tape-group:first-child { border-top: 0; padding-top: 0; }
 @media (max-width: 700px) {
     .wall-grid { grid-template-columns: 1fr; } .wall-body { overflow: auto; } .wall { height: auto; }
-    .wtape-row, .tape-row { grid-template-columns: 120px 1fr 38px; }
+    .wtape-row, .tape-row { grid-template-columns: 120px 14px 1fr 38px; }
 }
 
 .badge-sev { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: .75rem; font-weight: 600; color: #fff; background: #7f8c8d; }

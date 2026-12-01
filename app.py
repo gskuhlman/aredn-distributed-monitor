@@ -1556,12 +1556,20 @@ def api_get_settings():
         settings['database_retention_days'] = int(settings['database_retention_days'])
 
     settings['tdwr_nearby'] = 'true' if channel_planner.tdwr_nearby() else 'false'
+    if settings.get('popup_nodes') not in POPUP_NODES:
+        settings['popup_nodes'] = 'all'
 
     settings['link_timeout'] = config.LINK_TIMEOUT
     settings['quality_good'] = config.QUALITY_GOOD
     settings['quality_poor'] = config.QUALITY_POOR
 
     return jsonify(settings)
+
+
+# Which nodes raise the live pop-up alerts (node dropped / discovered / inactive,
+# link dropped, incident probes): every node, or infrastructure nodes, their
+# RF/DtD neighbours and nodes tagged permanent.
+POPUP_NODES = ('all', 'infrastructure-connected')
 
 
 @app.route('/api/settings', methods=['POST'])
@@ -1629,6 +1637,11 @@ def api_update_settings():
         database_retention_days = max(1, min(3650, int(data['database_retention_days'])))
         database.set_setting('database_retention_days', str(database_retention_days))
         logger.info(f"Database retention updated to: {database_retention_days} days")
+
+    if 'popup_nodes' in data:
+        value = data['popup_nodes'] if data['popup_nodes'] in POPUP_NODES else 'all'
+        database.set_setting('popup_nodes', value)
+        logger.info(f"Pop-up alerts limited to: {value}")
 
     if 'tdwr_nearby' in data:
         channel_planner.set_tdwr_nearby(bool(data['tdwr_nearby']))

@@ -902,6 +902,26 @@ function formatDate(dateStr) {
     return date.toLocaleString();
 }
 
+// Settings "Pop-up alerts for": 'all', or 'infrastructure-connected' =
+// infrastructure nodes, their RF/DtD neighbours and nodes tagged permanent
+// (the same set as the "+ neighbours + permanent" filter).
+let popupNodes = 'all';
+
+function popupAllowed(...names) {
+    if (popupNodes === 'all') return true;
+    const data = fullNetworkData || { nodes: [], edges: [] };
+    const keep = new Set();
+    for (const n of data.nodes || []) if (n.is_infrastructure || n.is_permanent) keep.add(n.id);
+    const infra = new Set((data.nodes || []).filter(n => n.is_infrastructure).map(n => n.id));
+    for (const e of data.edges || []) {
+        const t = String(e.link_type || '').toUpperCase();
+        if (t !== 'RF' && t !== 'DTD') continue;
+        if (infra.has(e.from)) keep.add(e.to);
+        if (infra.has(e.to)) keep.add(e.from);
+    }
+    return names.some(n => n && keep.has(String(n).toLowerCase()));
+}
+
 /**
  * Show a toast notification
  */
@@ -1162,7 +1182,7 @@ function updateNetwork(data, options = {}) {
     // Mark newly dropped nodes and keep them visible
     for (const nodeId of newlyDroppedNodes) {
         if (notifyChanges) {
-            showToast('warning', 'Node Dropped', `${nodeId} is no longer responding`);
+            if (popupAllowed(nodeId)) showToast('warning', 'Node Dropped', `${nodeId} is no longer responding`);
         }
 
         // Get existing node data to preserve position
@@ -1207,7 +1227,7 @@ function updateNetwork(data, options = {}) {
     // Show info for new nodes (after initial load)
     if (notifyChanges && currentNodeIds.length > 0) {
         for (const nodeId of newNodes) {
-            showToast('success', 'Node Discovered', `${nodeId} joined the network`);
+            if (popupAllowed(nodeId)) showToast('success', 'Node Discovered', `${nodeId} joined the network`);
         }
     } else {
         // Initial load - just add all to known nodes
@@ -1506,14 +1526,14 @@ function initSocket() {
     // Handle link drop notifications
     socket.on('link_dropped', (data) => {
         console.log('Link dropped:', data);
-        showToast('warning', 'Link Dropped',
+        if (popupAllowed(data.source, data.target)) showToast('warning', 'Link Dropped',
             `Connection lost between ${data.source} and ${data.target}`);
     });
 
     // Handle node inactive notifications
     socket.on('node_inactive', (data) => {
         console.log('Node inactive:', data);
-        showToast('warning', 'Node Inactive',
+        if (popupAllowed(data.node)) showToast('warning', 'Node Inactive',
             `${data.node} has gone offline`);
     });
 
@@ -1525,11 +1545,11 @@ function initSocket() {
 
     // Incident-mode notifications for watched links under high-rate probing
     socket.on('incident_started', (data) => {
-        showToast('warning', 'Incident Probe Started',
+        if (popupAllowed(data.source, data.target)) showToast('warning', 'Incident Probe Started',
             `High-rate probing ${data.source} ↔ ${data.target}`);
     });
     socket.on('incident_complete', (data) => {
-        showToast('info', 'Incident Probe Complete',
+        if (popupAllowed(data.source, data.target)) showToast('info', 'Incident Probe Complete',
             `${data.source} ↔ ${data.target} (${data.rounds} rounds)`);
     });
 
@@ -1572,6 +1592,9 @@ async function loadSettings() {
         document.getElementById('new-node-days').value = settings.new_node_days || 30;
         document.getElementById('database-retention-days').value = settings.database_retention_days || 90;
         document.getElementById('tdwr-nearby').checked = settings.tdwr_nearby === 'true';
+        popupNodes = settings.popup_nodes || 'all';
+        const popupSelect = document.getElementById('popup-nodes');
+        if (popupSelect) popupSelect.value = popupNodes;
         loadScanBoundaries();
 
         // Update poll interval for countdown
@@ -1611,13 +1634,15 @@ async function saveSettings() {
                 link_remove_after_minutes: linkRemoveAfter,
                 new_node_days: newNodeDays,
                 database_retention_days: databaseRetentionDays,
-                tdwr_nearby: document.getElementById('tdwr-nearby').checked
+                tdwr_nearby: document.getElementById('tdwr-nearby').checked,
+                popup_nodes: document.getElementById('popup-nodes')?.value || 'all'
             })
         });
 
         if (response.ok) {
             // Update local poll interval
             pollInterval = newPollInterval;
+            popupNodes = document.getElementById('popup-nodes')?.value || 'all';
             alert('Settings saved successfully. A new scan will apply the changes.');
             // Trigger a new scan to apply the changes
             requestScan();
@@ -1884,6 +1909,9 @@ function initEventListeners() {
 
     // Scanning settings and Event Log pages load when opened.
     R7.onShow('settings', null, loadSettings);
+    // The pop-up filter applies on every page, so read it at start too.
+    fetch('/api/settings').then(r => r.ok ? r.json() : null)
+        .then(s => { if (s && s.popup_nodes) popupNodes = s.popup_nodes; }).catch(() => {});
     R7.onShow('eventlog', null, loadEventLog);
 
     document.getElementById('filter-rf-only').addEventListener('change', () => {

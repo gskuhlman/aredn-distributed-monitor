@@ -1072,6 +1072,14 @@
                         <small class="form-hint">Nodes and related local state older than this are deleted from SQLite</small>
                     </div>
                     <div class="form-group">
+                        <label for="popup-nodes">Pop-up alerts for:</label>
+                        <select id="popup-nodes" class="form-input">
+                            <option value="all">All nodes</option>
+                            <option value="infrastructure-connected">Infrastructure + neighbours + permanent nodes</option>
+                        </select>
+                        <small class="form-hint">Which nodes raise the pop-ups in the corner (node dropped, discovered or offline, link dropped, incident probes). Events are still logged and notified for every node either way.</small>
+                    </div>
+                    <div class="form-group">
                         <label class="checkbox-label">
                             <input type="checkbox" id="tdwr-nearby">
                             TDWR weather radar in range
