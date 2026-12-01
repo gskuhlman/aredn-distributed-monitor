@@ -1450,6 +1450,7 @@ function initSocket() {
 
     socket.on('scan_complete', (data) => {
         console.log('Scan complete:', data);
+        document.dispatchEvent(new CustomEvent('scan-complete', { detail: data }));
         setStatus(true, 'Connected');
         document.getElementById('scan-btn').disabled = false;
 

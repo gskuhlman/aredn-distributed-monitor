@@ -42,6 +42,12 @@ const Tape = {
             this.render();
         });
         R7.onShow('status', null, () => this.load());
+        // Refresh the arrows after each scan, once that scan counts as complete
+        // (tape.py waits SCAN_SETTLE_SECONDS), while the list is on screen.
+        document.addEventListener('scan-complete', () => setTimeout(() => {
+            const el = document.getElementById('tape-report');
+            if (el && el.offsetParent !== null) this.load();
+        }, 35000));
     },
 
     async load() {
