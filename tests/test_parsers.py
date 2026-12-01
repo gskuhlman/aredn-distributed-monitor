@@ -77,6 +77,21 @@ def test_hygiene_score():
     assert bare['score'] < 70 and len(bare['fixes']) >= 4
 
 
+def test_hygiene_builtin_antenna_and_desk_height():
+    # K0ECW's shack hAP ac2: built-in omni (AREDN reports no antenna), 1 m on a desk.
+    n = {'name': 'k0ecw-qth1', 'model': 'MikroTik hAP ac2', 'lat': 41.9, 'lon': -91.6,
+         'firmware_version': '4.26.7.0', 'description': 'Home node, K0ECW', 'rf_status': 'on',
+         'rf_frequency': '5775', 'antenna_azimuth': None, 'antenna_desc': None, 'antenna_beamwidth': None,
+         'antenna_elevation': 0, 'antenna_height': 1, 'is_active': 1,
+         'last_seen': datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+    r = hygiene.score_node(n, (4, 26, 7, 0), datetime.now(), {})
+    assert r['score'] == 100 and not r['fixes']
+    # A dish with no antenna picked and no height still has to fix both.
+    dish = hygiene.score_node(dict(n, name='k0ecw-dish', model='Ubiquiti LiteBeam AC Gen2', antenna_height=None),
+                              (4, 26, 7, 0), datetime.now(), {})
+    assert {c['key'] for c in dish['checks'] if not c['ok']} == {'azimuth', 'antenna', 'height'}
+
+
 def test_hygiene_contact_in_note():
     n = {'name': 'k1aa-home', 'description': 'Shack node on the garage', 'is_active': 1}
     contact = lambda r: next(c for c in r['checks'] if c['key'] == 'contact')

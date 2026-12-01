@@ -15,7 +15,10 @@ Checks (points):
                 operator note on the node, notes.py);
   name          starts with a callsign (5);
   radio         for a node with its radio on: antenna azimuth set unless it
-                is an omni (10), antenna described (5), antenna height (5);
+                is an omni (10), antenna described (5), antenna height set
+                (5, any height above 0). All-in-one units with a built-in
+                antenna (hAP, hAP ac lite, GL.iNet) pass azimuth and antenna:
+                AREDN offers no choice for them;
   polled        answered the scanner in the last day (10).
 Radio checks are skipped (points not counted) for nodes without a radio.
 Read-only.
@@ -49,10 +52,21 @@ def owner_of(name):
     return first.upper() if CALLSIGN.match(first) else '(no callsign)'
 
 
+# All-in-one units whose antenna is built in (or fixed folding antennas):
+# AREDN offers no antenna choice and no azimuth, and sysinfo usually omits the
+# antenna, so they count as omnis with a described antenna.
+BUILTIN_ANTENNA = re.compile(r'\bhAP\b|RouterBOARD 952Ui|GL\.iNet', re.I)
+
+
+def builtin_antenna(n):
+    return bool(BUILTIN_ANTENNA.search(n.get('model') or ''))
+
+
 def _omni(n):
     bw = _num(n.get('antenna_beamwidth'))
     desc = (n.get('antenna_desc') or '').lower()
-    return (bw is not None and bw >= 360) or 'omni' in desc or 'built-in' in desc and bw is None
+    return ((bw is not None and bw >= 360) or 'omni' in desc or 'built-in' in desc and bw is None
+            or builtin_antenna(n))
 
 
 def _location_problems():
@@ -107,9 +121,10 @@ def score_node(n, latest, now, bad_location, notes=(), clock=None):
     if radio_on:
         check('azimuth', 10, _omni(n) or _num(n.get('antenna_azimuth')) is not None,
               'Set the antenna azimuth (Setup > Antenna) so aim and conflict checks work.')
-        check('antenna', 5, bool(n.get('antenna_desc')) or _num(n.get('antenna_beamwidth')) is not None,
-              'Pick the antenna model (Setup > Antenna).')
-        check('height', 5, (_num(n.get('antenna_height')) or 0) >= 2, 'Set the antenna height above ground.')
+        check('antenna', 5, bool(n.get('antenna_desc')) or _num(n.get('antenna_beamwidth')) is not None
+              or builtin_antenna(n), 'Pick the antenna model (Setup > Antenna).')
+        # Any height counts once set: a shack node on a desk is honestly 1 m.
+        check('height', 5, (_num(n.get('antenna_height')) or 0) > 0, 'Set the antenna height above ground.')
     seen = n.get('last_seen')
     polled = bool(n.get('is_active')) and bool(seen) and seen[:19] >= (now - timedelta(days=1)).strftime(TS_FMT)
     check('polled', 10, polled, 'The scanner could not read this node in the last day.')
