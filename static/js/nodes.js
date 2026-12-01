@@ -102,6 +102,7 @@ const NodesModule = {
                 visible.add(edge.to);
             }
         }
+        for (const n of this.networkData.nodes || []) if (n.is_permanent && n.id) visible.add(n.id);   // + permanent: shown even when off the air
         return visible;
     },
 
@@ -135,6 +136,7 @@ const NodesModule = {
             }
         }
 
+        for (const n of this.networkData.nodes || []) if (n.is_permanent && n.id) visible.add(n.id);   // + permanent: shown even when off the air
         return visible;
     },
 

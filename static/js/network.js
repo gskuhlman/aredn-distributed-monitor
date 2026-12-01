@@ -55,7 +55,8 @@ function filterNetworkData(data) {
     }
 
     // Infrastructure / selected nodes, plus (with + neighbours) every node one
-    // RF or DtD hop from them, like the `-connected` scopes on the server.
+    // RF or DtD hop from them and every node tagged permanent, like the
+    // `-connected` scopes on the server.
     if (filters.infraOnly || filters.selectedView) {
         const keep = new Set(nodes.filter(node =>
             (filters.infraOnly && node.is_infrastructure) || (filters.selectedView && node.is_selected)).map(node => node.id));
@@ -67,6 +68,7 @@ function filterNetworkData(data) {
                 if (base.has(edge.from)) keep.add(edge.to);
                 if (base.has(edge.to)) keep.add(edge.from);
             }
+            for (const node of nodes) if (node.is_permanent) keep.add(node.id);   // + permanent
         }
         nodes = nodes.filter(node => keep.has(node.id));
         edges = edges.filter(edge => keep.has(edge.from) && keep.has(edge.to));

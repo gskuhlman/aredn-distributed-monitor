@@ -118,7 +118,9 @@ def resolve_scope(conn, scope='all', link_type='all', search=''):
     """Return the set of node names the filters allow, or None for no limit.
 
     Mirrors the Nodes/RF Stats/Diagnostics filters: scope is one of all,
-    selected, selected-connected, infrastructure, infrastructure-connected,
+    selected, selected-connected, infrastructure, infrastructure-connected
+    (the -connected scopes add RF/DtD neighbours and every node tagged
+    permanent),
     rf (nodes with an RF link), active, inactive;
     link_type further limits to nodes with a link of that type; search matches
     name/IP/model/description.
@@ -142,6 +144,10 @@ def resolve_scope(conn, scope='all', link_type='all', search=''):
             ''', list(selected) * 2)
             for src, tgt in rows:
                 selected.update((src, tgt))
+        if scope.endswith('-connected'):
+            # "+ neighbours + permanent": nodes tagged permanent stay in scope
+            # even when their link is gone (off the air for days).
+            selected.update(r[0] for r in cur.execute("SELECT node_name FROM node_tags WHERE tag = 'permanent'"))
         narrow(selected)
     elif scope == 'rf':
         narrow(r[0] for r in cur.execute('''

@@ -9,7 +9,10 @@ worst poll), heard %, last poll, and the callsign group (name up to the first
 '-'); groups with their own counts; headline "N of M on the air" (nodes whose
 latest poll answered, of the nodes polled in the window). Nodes with only
 explained failures (unreachable.py: placeholder, excluded, behind a
-supernode...) are listed with `explained`. Read-only.
+supernode...) are listed with `explained`. Nodes tagged permanent in scope
+are always listed, even with no poll in the window: the scan stops polling a
+node it can no longer find, so their slots with no poll while the scanner ran
+show `o` (off the mesh) and `permanent` is set. Read-only.
 """
 
 from datetime import datetime, timedelta
@@ -19,7 +22,7 @@ import database
 import reports
 
 TS_FMT = '%Y-%m-%d %H:%M:%S'
-RANK = {'-': 0, 'h': 1, 'd': 2, 'm': 3}
+RANK = {'-': 0, 'o': 0, 'h': 1, 'd': 2, 'm': 3}
 MAX_SLOTS = 288
 
 
@@ -56,6 +59,22 @@ def build(rows, start, slots, minutes):
     return out
 
 
+def permanent_in_scope(allowed):
+    with database.get_connection() as conn:
+        names = {r[0].lower() for r in conn.execute("SELECT node_name FROM node_tags WHERE tag = 'permanent'")}
+    return names if allowed is None else names & set(allowed)
+
+
+def last_poll(name):
+    with database.get_connection() as conn:
+        r = conn.execute('SELECT MAX(timestamp) FROM node_health_history WHERE node_name = ? AND probe_via IS NULL',
+                         (name,)).fetchone()
+        if r and r[0]:
+            return r[0]
+        r = conn.execute('SELECT last_seen FROM nodes WHERE name = ?', (name,)).fetchone()
+    return r[0] if r else None
+
+
 def report(hours=24, scope='all', link_type='all', search='', node=None, now=None, hide_quiet=False):
     hours = max(1, min(int(hours or 24), 24 * 31))
     now = now or datetime.now()
@@ -68,8 +87,21 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
         rows = conn.execute('''SELECT node_name, timestamp, reachable, degraded FROM node_health_history
                                WHERE timestamp >= ? AND probe_via IS NULL ORDER BY timestamp''', (start,)).fetchall()
         meta = {r['name']: dict(r) for r in conn.execute('SELECT name, is_active, description FROM nodes')}
+    ran = set()                                    # slots in which the scanner polled anything
+    t0 = start_dt.replace(microsecond=0)
+    for r in rows:
+        ran.add(int((datetime.strptime(r[1][:19], TS_FMT) - t0).total_seconds() // (minutes * 60)))
     rows = [tuple(r) for r in rows if allowed is None or r[0] in allowed]
     tapes = build(rows, start, slots, minutes)
+    permanent = set() if node else permanent_in_scope(allowed)
+    for name in permanent:
+        d = tapes.get(name)
+        if d is None:
+            last = last_poll(name)
+            d = tapes[name] = {'tape': '-' * slots, 'heard': 0, 'degraded': 0, 'missed': 0, 'polls': 0,
+                               'heard_pct': None, 'last': last, 'last_ok': False}
+        d['tape'] = ''.join('o' if c == '-' and i in ran else c for i, c in enumerate(d['tape']))
+        d['permanent'] = True
     explained = {}
     try:
         import unreachable
@@ -96,5 +128,6 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
             'slot_minutes': minutes, 'slots': slots, 'nodes': nodes,
             'groups': sorted(groups.values(), key=lambda g: (g['callsign'] == 'OTHER', g['callsign'])),
             'quiet_hidden': sum(1 for n in tapes if n in quiet),
+            'off_mesh': sum(1 for n in nodes if n.get('permanent') and 'o' in n['tape']),
             'headline': {'on_air': on_air, 'polled': len(nodes),
                          'text': f'{on_air} of {len(nodes)} on the air'}}

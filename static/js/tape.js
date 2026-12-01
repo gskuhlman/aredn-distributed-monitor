@@ -6,15 +6,16 @@
  */
 const Tape = {
     row(n) {
-        const title = `${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '% heard'} · ${n.polls} polls · last ${n.last || '—'}`;
-        return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}</span>
+        const title = `${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '% heard'} · ${n.polls} polls · last ${n.last || '—'}`
+            + (n.permanent ? ' · permanent node' : '');
+        return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}${n.permanent && !n.last_ok ? ' <small class="form-hint">off the air</small>' : ''}</span>
             <span class="tape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
             <span class="tape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span></div>`;
     },
 
     legend(d) {
         return `<p class="form-hint">${d.slot_minutes}-minute slots, ${R7.esc(d.start.slice(5, 16))} → ${R7.esc(d.end.slice(11, 16))}:
-            <i class="ts-h tape-key"></i> heard <i class="ts-d tape-key"></i> degraded (bare sysinfo) <i class="ts-m tape-key"></i> missed, blank = not polled</p>`;
+            <i class="ts-h tape-key"></i> heard <i class="ts-d tape-key"></i> degraded (bare sysinfo) <i class="ts-m tape-key"></i> missed${d.off_mesh ? ' <i class="ts-o tape-key"></i> off the mesh (permanent node the scan can\'t find)' : ''}, blank = not polled</p>`;
     },
 
     init() {

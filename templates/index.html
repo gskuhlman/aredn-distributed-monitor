@@ -102,9 +102,9 @@
                     <input type="checkbox" id="filter-selected-view">
                     Selected only
                 </label>
-                <label class="header-checkbox" title="Also show nodes one RF or DtD hop from the infrastructure / selected nodes">
+                <label class="header-checkbox" title="Also show nodes one RF or DtD hop from the infrastructure / selected nodes, and every node tagged permanent">
                     <input type="checkbox" id="filter-neighbours">
-                    + neighbours
+                    + neighbours + permanent
                 </label>
                 <select id="filter-infra" class="form-input" title="Infrastructure filter">
                     <option value="all">All Infrastructure</option>
@@ -131,7 +131,7 @@
                     <button type="button" class="gf-chip" data-nodes="selected">Selected</button>
                     <button type="button" class="gf-chip" data-nodes="infrastructure">Infrastructure</button>
                 </span>
-                <label class="gf-check" data-gf="neighbours" title="Also include nodes one RF or DtD hop away"><input type="checkbox" id="gf-neighbours"> + neighbours</label>
+                <label class="gf-check" data-gf="neighbours" title="Also include nodes one RF or DtD hop away, and every node tagged permanent (kept even while it is off the air)"><input type="checkbox" id="gf-neighbours"> + neighbours + permanent</label>
             </span>
             <span class="gf-group" data-gf="tag">
                 <label class="gf-label" for="gf-tag">Tag</label>
@@ -170,7 +170,7 @@
             <span class="gf-group" data-gf="search">
                 <input type="search" id="gf-search" class="form-input" placeholder="Search nodes..." aria-label="Search nodes">
             </span>
-            <button type="button" id="gf-reset" class="btn btn-secondary btn-small" title="Back to infrastructure + neighbours, any tag, all links, 24 hours">Reset</button>
+            <button type="button" id="gf-reset" class="btn btn-secondary btn-small" title="Back to infrastructure + neighbours + permanent, any tag, all links, 24 hours">Reset</button>
             <span id="gf-note" class="gf-note"></span>
         </div>
         <div id="maint-banner" class="maint-banner" hidden></div>
@@ -296,7 +296,7 @@
                             <div class="nodes-header">
                                             <div class="nodes-header-left">
                                                 <input type="text" id="diag-node-filter" class="form-input" placeholder="Search nodes...">
-                                                <select id="diag-scope" class="form-input" hidden><option value="all">All</option><option value="selected">Selected</option><option value="selected-connected">Selected + neighbours</option><option value="infrastructure">Infrastructure</option><option value="infrastructure-connected">Infrastructure + neighbours</option></select>
+                                                <select id="diag-scope" class="form-input" hidden><option value="all">All</option><option value="selected">Selected</option><option value="selected-connected">Selected + neighbours + permanent</option><option value="infrastructure">Infrastructure</option><option value="infrastructure-connected">Infrastructure + neighbours + permanent</option></select>
                                                 <select id="diag-status-filter" class="form-input" title="Node status">
                                                     <option value="all">Any status</option>
                                                     <option value="active">Currently Active</option>
@@ -396,7 +396,7 @@
                     <div class="nodes-header">
                         <div class="nodes-header-left">
                             <input type="text" id="nodes-search" class="form-input" placeholder="Search nodes...">
-                            <select id="nodes-scope" class="form-input" hidden><option value="all">All</option><option value="selected">Selected</option><option value="selected-connected">Selected + neighbours</option><option value="infrastructure">Infrastructure</option><option value="infrastructure-connected">Infrastructure + neighbours</option></select>
+                            <select id="nodes-scope" class="form-input" hidden><option value="all">All</option><option value="selected">Selected</option><option value="selected-connected">Selected + neighbours + permanent</option><option value="infrastructure">Infrastructure</option><option value="infrastructure-connected">Infrastructure + neighbours + permanent</option></select>
                             <select id="nodes-status-filter" class="form-input" title="Node status">
                                 <option value="all">Any status</option>
                                 <option value="active">Currently Active</option>
