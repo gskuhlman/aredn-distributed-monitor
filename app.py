@@ -1289,6 +1289,17 @@ def api_admin_database_download():
         'Content-Disposition': f'attachment; filename="{name}"', 'Cache-Control': 'no-store'})
 
 
+@app.route('/api/admin/database/schema.md')
+def api_admin_database_schema():
+    """The data dictionary as Markdown: what the monitor stores and what each
+    table and column means (the same guide backups carry in _readme)."""
+    import data_dictionary
+    with database.get_connection() as conn:
+        text = data_dictionary.markdown(conn, datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    return Response(text, mimetype='text/markdown; charset=utf-8', headers={
+        'Content-Disposition': 'attachment; filename="aredn_monitor-schema.md"', 'Cache-Control': 'no-store'})
+
+
 @app.route('/api/admin/database/vacuum', methods=['POST'])
 def api_admin_database_vacuum():
     try:

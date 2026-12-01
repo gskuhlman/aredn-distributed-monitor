@@ -13,6 +13,9 @@ the retention settings that bound it, VACUUM, and backups.
              PRAGMA quick_check, keeping the newest BACKUP_KEEP copies (only
              files matching that name are ever deleted). Nightly at
              BACKUP_TIME when BACKUP_ENABLED.
+  Backups and downloads carry the data dictionary (data_dictionary.embed):
+  tables _readme, _tables and _columns describe the database for whoever
+  opens the copy.
 """
 
 import glob
@@ -24,6 +27,7 @@ import threading
 from datetime import datetime, timedelta
 
 import config
+import data_dictionary
 import database
 
 logger = logging.getLogger(__name__)
@@ -167,6 +171,7 @@ def backup(trigger='manual'):
         dst = sqlite3.connect(dest_path)
         try:
             src.backup(dst, pages=2048, sleep=0.05)   # in steps, so scans keep writing
+            data_dictionary.embed(dst, datetime.now().strftime(TS_FMT))   # the copy explains itself
             check = dst.execute('PRAGMA quick_check').fetchone()[0]
         finally:
             dst.close()
@@ -203,6 +208,7 @@ def snapshot():
         dst = sqlite3.connect(path)
         try:
             src.backup(dst, pages=2048, sleep=0.05)
+            data_dictionary.embed(dst, datetime.now().strftime(TS_FMT))
         finally:
             dst.close()
             src.close()

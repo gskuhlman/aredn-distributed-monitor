@@ -43,6 +43,8 @@
                     <button id="db-backup" class="btn btn-primary">Back up now</button>
                     <a id="db-download" class="btn btn-secondary" href="/api/admin/database/download" download
                        title="Admins only: a fresh copy of the live database, gzip-compressed. It holds password hashes and e-mail addresses; keep it private">Download current database</a>
+                    <a id="db-schema" class="btn btn-secondary" href="/api/admin/database/schema.md" download
+                       title="What each table and column means, for a person or an AI working with a backup or download. Backups and downloads also carry it in the _readme, _tables and _columns tables">Download data dictionary</a>
                     <button id="db-vacuum" class="btn btn-secondary" title="Rewrite the file to drop free pages; locks the database while it runs">VACUUM…</button>
                     <span id="db-status" class="form-hint"></span>
                 </div>
