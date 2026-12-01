@@ -12,7 +12,11 @@ explained failures (unreachable.py: placeholder, excluded, behind a
 supernode...) are listed with `explained`. Nodes tagged permanent in scope
 are always listed, even with no poll in the window: the scan stops polling a
 node it can no longer find, so their slots with no poll while the scanner ran
-show `o` (off the mesh) and `permanent` is set. Read-only.
+show `o` (off the mesh) and `permanent` is set. `scan_state` per node, from
+the last two complete scans (polls grouped by gaps of SCAN_GAP_SECONDS; a scan
+still being written is skipped): `up` heard on the last scan, `missed` not
+heard on the last but heard on the one before, `down` not heard on either.
+Not being polled at all counts as not heard. Read-only.
 """
 
 from datetime import datetime, timedelta
@@ -24,6 +28,35 @@ import reports
 TS_FMT = '%Y-%m-%d %H:%M:%S'
 RANK = {'-': 0, 'o': 0, 'h': 1, 'd': 2, 'm': 3}
 MAX_SLOTS = 288
+SCAN_GAP_SECONDS = 60       # polls further apart than this belong to different scans
+SCAN_SETTLE_SECONDS = 30    # a scan whose last poll is newer than this may still be running
+
+
+def last_scans(rows, now):
+    """The last two complete scans as [(start, end, {node: heard})], newest
+    first, from (node, timestamp, reachable, degraded) rows sorted by time."""
+    scans, cur, prev = [], None, None
+    for node, ts, ok, _deg in rows:
+        t = datetime.strptime(ts[:19], TS_FMT)
+        if cur is None or (t - prev).total_seconds() > SCAN_GAP_SECONDS:
+            cur = [ts[:19], ts[:19], {}]
+            scans.append(cur)
+        cur[1] = ts[:19]
+        cur[2][node] = cur[2].get(node, False) or bool(ok)
+        prev = t
+    if scans and (now - datetime.strptime(scans[-1][1], TS_FMT)).total_seconds() < SCAN_SETTLE_SECONDS:
+        scans.pop()
+    return [tuple(x) for x in scans[-2:][::-1]]
+
+
+def scan_state(name, scans):
+    """up / missed / down from the last two scans (see last_scans), or None."""
+    if not scans:
+        return None
+    heard = [sc[2].get(name, False) for sc in scans]
+    if heard[0]:
+        return 'up'
+    return 'missed' if len(heard) > 1 and heard[1] else 'down'
 
 
 def slot_minutes(hours):
@@ -91,6 +124,7 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
     t0 = start_dt.replace(microsecond=0)
     for r in rows:
         ran.add(int((datetime.strptime(r[1][:19], TS_FMT) - t0).total_seconds() // (minutes * 60)))
+    scans = last_scans([tuple(r) for r in rows], now)
     rows = [tuple(r) for r in rows if allowed is None or r[0] in allowed]
     tapes = build(rows, start, slots, minutes)
     permanent = set() if node else permanent_in_scope(allowed)
@@ -117,7 +151,7 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
         if name.startswith('mac-') or name in quiet:
             continue
         item = dict(d, name=name, callsign=callsign(name), is_infrastructure=name in infra,
-                    site=infra.get(name), explained=explained.get(name))
+                    site=infra.get(name), explained=explained.get(name), scan_state=scan_state(name, scans))
         nodes.append(item)
         g = groups.setdefault(item['callsign'], {'callsign': item['callsign'], 'nodes': 0, 'on_air': 0})
         g['nodes'] += 1
@@ -128,6 +162,7 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
             'slot_minutes': minutes, 'slots': slots, 'nodes': nodes,
             'groups': sorted(groups.values(), key=lambda g: (g['callsign'] == 'OTHER', g['callsign'])),
             'quiet_hidden': sum(1 for n in tapes if n in quiet),
+            'last_scans': [{'start': sc[0], 'end': sc[1]} for sc in scans],
             'off_mesh': sum(1 for n in nodes if n.get('permanent') and 'o' in n['tape']),
             'headline': {'on_air': on_air, 'polled': len(nodes),
                          'text': f'{on_air} of {len(nodes)} on the air'}}

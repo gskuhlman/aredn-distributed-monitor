@@ -5,10 +5,23 @@
  * bar) and `Tape.mountNode(el, name)` for the node page.
  */
 const Tape = {
+    // Last two scans (tape.py scan_state): up = heard on the last scan,
+    // missed = not heard on the last but heard on the one before, down = neither.
+    ARROWS: {
+        up: ['&#9650;', 'Heard on the last scan'],
+        missed: ['&#9654;', 'Not heard on the last scan, heard on the one before'],
+        down: ['&#9660;', 'Not heard on the last two scans'],
+    },
+
+    arrow(state) {
+        const a = this.ARROWS[state];
+        return a ? ` <span class="scan-arrow scan-${state}" title="${a[1]}" aria-label="${a[1]}">${a[0]}</span>` : '';
+    },
+
     row(n) {
         const title = `${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '% heard'} · ${n.polls} polls · last ${n.last || '—'}`
             + (n.permanent ? ' · permanent node' : '');
-        return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}${n.permanent && !n.last_ok ? ' <small class="form-hint">off the air</small>' : ''}</span>
+        return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}${this.arrow(n.scan_state)}${n.permanent && !n.last_ok ? ' <small class="form-hint">off the air</small>' : ''}</span>
             <span class="tape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
             <span class="tape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span></div>`;
     },
