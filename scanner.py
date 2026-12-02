@@ -412,7 +412,7 @@ def discover_neighbors(data, show_tunnels, answering=None):
     whether its results are trustworthy enough to commit.
 
     ``answering`` (names that answered a poll or mesh probe recently) also
-    queues connected tunnel neighbours Babel reports not routable, marked
+    queues connected neighbours (any link type) Babel reports not routable, marked
     ``routable: False`` (routing_errors.py).
     """
     trackers = lqm_trackers(data) if data else None
@@ -439,11 +439,15 @@ def discover_neighbors(data, show_tunnels, answering=None):
             f"{tracker_hostname}.local.mesh" if tracker_hostname else None
         )
         routable = bool(tracker.get('routable'))
-        unroutable_tunnel = (not routable and answering is not None and tracker_hostname
-                             and tracker_hostname in answering
-                             and is_tunnel_link_type(tracker.get('type', ''))
-                             and tracker_is_connected(tracker))
-        if (routable or unroutable_tunnel) and discover_host:
+        # Any connected link type, not just tunnels: AREDN nightlies from Dec
+        # 2026 are reported not routable by 4.26.10 RF/DtD neighbours although
+        # traffic reaches them.
+        unroutable_answering = (not routable and answering is not None and tracker_hostname
+                                and tracker_hostname in answering
+                                and tracker_is_connected(tracker)
+                                and (is_tunnel_link_type(tracker.get('type', ''))
+                                     or not (tracker.get('blocked') or tracker.get('user_blocks'))))
+        if (routable or unroutable_answering) and discover_host:
             discovered_nodes.append({
                 'hostname': hostname,
                 'ip': discover_ip,
@@ -740,7 +744,7 @@ def discover_network(start_url=None, max_depth=None, record_depth=True, gateway_
     fetched_results = []
     # url -> (reporting neighbor, its LQM link type), recorded with failed polls.
     poll_via = {}
-    # Connected tunnel neighbours Babel won't route to are polled too when
+    # Connected neighbours (any link type) Babel won't route to are polled too when
     # they answered recently (routing_errors.py); full scans only.
     answering = (database.get_recently_answered(config.UNROUTABLE_ANSWER_SECONDS)
                  if record_depth and config.POLL_UNROUTABLE_TUNNELS else None)

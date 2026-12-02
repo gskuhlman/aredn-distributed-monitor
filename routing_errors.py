@@ -1,12 +1,12 @@
 """
-Routing errors: nodes the mesh can't route to over a tunnel that is up.
+Routing errors: nodes the mesh can't route to over a link that is up.
 
 The scanner normally queues only neighbours a polled node lists as routable
-(Babel has a route through that link). A tunnel neighbour reported connected
+(Babel has a route through that link). A neighbour (tunnel, RF or DtD) reported connected
 but not routable is also polled when it answered a scanner poll or a
 neighbour's mesh probe within UNROUTABLE_ANSWER_SECONDS (scanner.py). When no
 polled node lists it routable, it is a routing error: the node is up and the
-tunnel is up, but Babel won't route to it, so anything relying on the mesh
+link is up, but Babel won't route to it, so anything relying on the mesh
 route (services, other nodes' paths) can't reach it.
 
 `update()` runs after every committed full scan with the flagged nodes:
@@ -49,14 +49,14 @@ def ensure_tables():
 
 def describe(node, via, link_type, answered):
     who = ', '.join(via) or 'its neighbours'
-    kind = link_type or 'tunnel'
+    kind = link_type or 'mesh'
     if answered:
         return (f"Routing error: {who} report{'s' if len(via) == 1 else ''} a connected {kind} link to {node} "
                 f"but no route to it (Babel: not routable). The node answers the scanner, so the node and "
-                f"tunnel are up; check the tunnel's routing on both ends.")
+                f"link are up; check routing on both ends (and firmware mismatch).")
     return (f"Routing error: {who} report{'s' if len(via) == 1 else ''} a connected {kind} link to {node} "
             f"but no route to it (Babel: not routable). It answered a neighbour's ping recently but not the "
-            f"scanner's poll; check the tunnel's routing on both ends.")
+            f"scanner's poll; check routing on both ends (and firmware mismatch).")
 
 
 def update(flagged, routable, now=None):
