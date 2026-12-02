@@ -856,6 +856,7 @@ const NodePage = {
                     <td>${this.formatDate(link.first_seen)}</td>
                     <td>${this.formatDate(link.stable_since)}</td>
                     <td>${this.formatDate(link.last_seen)}</td>
+                    ${this.peerContactCells((this.data.peer_contact || {})[other])}
                     <td>${actions}</td>
                 </tr>
             `;
@@ -866,7 +867,7 @@ const NodePage = {
             ${RfChannel.summary(links, l => l._peer)}
             <div class="table-scroll-wrapper">
                 <table class="info-table diag-table">
-                    <tr><th>Node</th><th>Type</th><th>Peer Channel / Freq</th><th>Channel Relation</th><th>Quality</th><th>SNR</th><th>Distance</th><th>Signal</th><th>Noise</th><th>TX Rate</th><th>RX Rate</th><th>MAC</th><th>Canonical IP</th><th>Identity</th><th>Routability</th><th>LQM Status</th><th>Status</th><th>Drops</th><th>First Seen</th><th>Stable Since</th><th>Last Seen</th><th>Actions</th></tr>
+                    <tr><th>Node</th><th>Type</th><th>Peer Channel / Freq</th><th>Channel Relation</th><th>Quality</th><th>SNR</th><th>Distance</th><th>Signal</th><th>Noise</th><th>TX Rate</th><th>RX Rate</th><th>MAC</th><th>Canonical IP</th><th>Identity</th><th>Routability</th><th>LQM Status</th><th>Status</th><th>Drops</th><th>First Seen</th><th>Stable Since</th><th>Last Seen</th><th title="The peer node's newest answer to a scanner poll or a neighbour's ping; red when more than 3 scans ago">Peer Last Ping</th><th title="The peer node's last SSH login; red when more than 3 SSH rounds ago">Peer Last SSH</th><th>Actions</th></tr>
                     ${rows}
                 </table>
             </div>
@@ -1421,6 +1422,19 @@ const NodePage = {
         return `<tr><td>Last Seen:</td><td>${seen}</td></tr>
                 <tr><td>Last Ping:</td><td>${ping}</td></tr>
                 <tr><td>Last SSH Login:</td><td>${ssh}</td></tr>`;
+    },
+
+    /** Two cells for a link's peer: last ping, last SSH (node_contact.contacts). */
+    peerContactCells(c) {
+        const cell = (v, extra) => {
+            if (!v || !v.at) return '<td><span class="contact-stale">never</span></td>';
+            return `<td><span class="${v.stale ? 'contact-stale' : ''}" title="${this.escapeHtml(v.at + (extra || ''))}">${this.formatDate(v.at.replace(' ', 'T'))}</span></td>`;
+        };
+        if (!c) return '<td>N/A</td><td>N/A</td>';
+        const ping = cell(c.last_ping, c.last_ping && c.last_ping.via ? `, ping via ${c.last_ping.via}` : ', scanner poll');
+        const ssh = c.last_ssh ? cell(c.last_ssh, c.last_ssh.error ? ` (last error: ${c.last_ssh.error})` : '')
+            : '<td><small>not read over SSH</small></td>';
+        return ping + ssh;
     },
 
     formatDate(value) {

@@ -674,6 +674,7 @@ def api_get_node_full(name):
         'identity': mac_identity.identify(node_name) if mac_identity.is_mac_name(node_name) else None,
         'clock': node_clock.node_state(node_name),
         'contact': _node_contact(node_name, node.get('last_seen')),
+        'peer_contact': _peer_contacts(names - {node_name}),
         'operator': _node_operator(node_name),
     })
 
@@ -684,6 +685,14 @@ def _node_contact(node_name, last_seen):
     except Exception as exc:  # never break the node page over this
         app.logger.warning('node contact for %s failed: %s', node_name, exc)
         return None
+
+
+def _peer_contacts(names):
+    try:
+        return node_contact.contacts(names)
+    except Exception as exc:  # never break the node page over this
+        app.logger.warning('peer contacts failed: %s', exc)
+        return {}
 
 
 def _node_operator(node_name):
