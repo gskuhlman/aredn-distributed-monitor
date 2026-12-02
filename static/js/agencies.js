@@ -25,6 +25,7 @@
             ['Services', t.services_total ? `${t.services_up}/${t.services_total}` : '—', t.services_down.join(', ')],
             ['Paths', pathText(t), ''],
             ['Uptime this month', t.uptime_month_pct == null ? '—' : `${t.uptime_month_pct.toFixed(2)}%`, ''],
+            ['Uptime last month', t.uptime_last_month_pct == null ? '—' : `${t.uptime_last_month_pct.toFixed(2)}%`, ''],
         ];
         const extra = [];
         t.maintenance.forEach(m => extra.push(`<div class="ag-note ag-maint">Maintenance until ${esc((m.end || '').slice(11, 16))}${m.note ? ': ' + esc(m.note) : ''}</div>`));

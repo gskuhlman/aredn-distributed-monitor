@@ -84,6 +84,13 @@ def agencies(now=None):
     with database.get_connection() as conn:
         nodes = {r['name']: dict(r) for r in conn.execute('SELECT name, is_active, last_seen FROM nodes')}
         up_month = uptime.node_uptime(month_start.strftime(TS_FMT), now.strftime(TS_FMT), all_members, conn)
+        # Last month from the monthly rollup (monthly.py), same averaging as this month.
+        last_month = (month_start - timedelta(days=1)).strftime('%Y-%m')
+        try:
+            up_last = {r[0]: r[1] for r in conn.execute(
+                'SELECT node_name, uptime_pct FROM monthly_nodes WHERE month = ?', (last_month,))}
+        except Exception:
+            up_last = {}
     try:
         services = service_check.report(history=False)['services']
     except Exception:
@@ -116,6 +123,7 @@ def agencies(now=None):
             st = 'failing' if x.get('last') and not x['last']['ok'] else x['status']
             path_counts[st] = path_counts.get(st, 0) + 1
         ups = [u['uptime_pct'] for n, u in up_month.items() if n in mset and u.get('uptime_pct') is not None]
+        ups_last = [up_last[n] for n in mset if up_last.get(n) is not None]
         maint = [w for w in windows if w.get('scope') == 'all' or mset & set(w.get('covered_nodes') or [])]
         inc = [i for i in open_incidents
                if (a['site'] and (i.get('site') or '').upper() == a['site']) or mset & set(i.get('nodes') or [])]
@@ -131,10 +139,12 @@ def agencies(now=None):
                       'services_up': len(svc_up), 'services_total': len(svc), 'services_down': svc_down,
                       'paths': path_counts, 'paths_total': len(p),
                       'uptime_month_pct': round(sum(ups) / len(ups), 2) if ups else None,
+                      'uptime_last_month_pct': round(sum(ups_last) / len(ups_last), 2) if ups_last else None,
                       'maintenance': [{'id': w['id'], 'note': w.get('note'), 'end': w.get('end_time')} for w in maint],
                       'incidents': [{'id': i['id'], 'title': i['title'], 'status': i['status']} for i in inc],
                       'details': _details(members, nodes, s_rows, p, now, paths)})
-    return {'generated_at': now.strftime(TS_FMT), 'month_start': month_start.strftime(TS_FMT), 'agencies': tiles,
+    return {'generated_at': now.strftime(TS_FMT), 'month_start': month_start.strftime(TS_FMT),
+            'last_month': last_month, 'agencies': tiles,
             'configured': bool(database.get_setting(SETTING))}
 
 

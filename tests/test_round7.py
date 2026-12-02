@@ -233,6 +233,22 @@ def test_agency_board_default_sites(mesh):
     assert (tile['name'], tile['state'], tile['members']) == ('Hospital', 'ok', ['w0gq-eoc-a'])
 
 
+def test_agency_board_last_month_uptime(mesh):
+    from datetime import datetime
+    import database
+    import monthly
+    mesh.node('w0gq-eoc-a')
+    mesh.node('w0gq-eoc-b')
+    mesh.infra('w0gq-eoc-a', 'EOC')
+    mesh.infra('w0gq-eoc-b', 'EOC')
+    monthly.ensure_tables()
+    with database.get_connection() as conn:
+        conn.executemany('INSERT INTO monthly_nodes (month, node_name, uptime_pct, days) VALUES (?, ?, ?, 30)',
+                         [('2026-11', 'w0gq-eoc-a', 99.0), ('2026-11', 'w0gq-eoc-b', 97.0), ('2026-10', 'w0gq-eoc-a', 50.0)])
+    d = boards.agencies(now=datetime(2026, 12, 2, 12, 0))
+    assert d['last_month'] == '2026-11' and d['agencies'][0]['uptime_last_month_pct'] == 98.0
+
+
 def test_ticker_lists_warnings_and_incidents(mesh):
     import database
     database.log_event('node_offline', 'a', 'a stopped answering', 'warning')
