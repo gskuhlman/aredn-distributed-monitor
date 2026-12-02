@@ -229,18 +229,33 @@ const Account = {
         if (act === 'pw') {
             // Inline password box (no browser dialog).
             const cell = btn.closest('td');
-            cell.innerHTML = `<form class="acct-inline" autocomplete="off"><input type="password" class="form-input" placeholder="New password (8+)" autocomplete="new-password">
-                <button class="btn btn-small btn-primary">Save</button> <button type="button" class="btn btn-small btn-secondary" data-cancel>Cancel</button></form>`;
+            cell.innerHTML = `<form class="acct-inline" autocomplete="off"><input type="password" class="form-input" placeholder="New password (8+)" autocomplete="new-password" minlength="8" required>
+                <button class="btn btn-small btn-primary">Save</button> <button type="button" class="btn btn-small btn-secondary" data-cancel>Cancel</button>
+                <small class="acct-pw-error" style="display:block;color:#c0392b"></small></form>`;
             const form = cell.querySelector('form');
             form.querySelector('input').focus();
             form.querySelector('[data-cancel]').addEventListener('click', () => this.drawUsers());
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                const input = form.querySelector('input'), save = form.querySelector('button:not([type])');
+                const error = form.querySelector('.acct-pw-error');
+                // Say why right next to the box (the server wants 8+ characters).
+                if (input.value.length < 8) {
+                    error.textContent = `Use at least 8 characters (this one has ${input.value.length}).`;
+                    input.focus();
+                    return;
+                }
+                save.disabled = true;
+                error.textContent = '';
                 try {
-                    await this.json(`/api/users/${encodeURIComponent(cs)}/password`, 'POST', { password: form.querySelector('input').value });
+                    await this.json(`/api/users/${encodeURIComponent(cs)}/password`, 'POST', { password: input.value });
                     msg.textContent = `Password set for ${cs.toUpperCase()}. Tell them to change it on this page.`;
                     this.loadUsers();
-                } catch (err) { msg.textContent = err.message; }
+                } catch (err) {
+                    error.textContent = err.message;
+                    msg.textContent = `${cs.toUpperCase()}: ${err.message}`;
+                    save.disabled = false;
+                }
             });
             return;
         }
