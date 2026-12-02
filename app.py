@@ -128,6 +128,7 @@ import boards
 import public_status
 import local_time
 import node_clock
+import node_contact
 
 # Configure logging
 logging.basicConfig(
@@ -672,8 +673,17 @@ def api_get_node_full(name):
         'peer_reach': reach_map,
         'identity': mac_identity.identify(node_name) if mac_identity.is_mac_name(node_name) else None,
         'clock': node_clock.node_state(node_name),
+        'contact': _node_contact(node_name, node.get('last_seen')),
         'operator': _node_operator(node_name),
     })
+
+
+def _node_contact(node_name, last_seen):
+    try:
+        return node_contact.contact(node_name, last_seen)
+    except Exception as exc:  # never break the node page over this
+        app.logger.warning('node contact for %s failed: %s', node_name, exc)
+        return None
 
 
 def _node_operator(node_name):

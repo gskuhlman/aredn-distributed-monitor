@@ -3149,3 +3149,4 @@ tr.site-down td { opacity: 0.65; }
 /* Node page: small location map */
 .node-mini-map { height: 240px; width: 100%; max-width: 640px; border-radius: 6px; border: 1px solid var(--border-color, #ccc); }
 @media (max-width: 600px) { .node-mini-map { height: 200px; } }
+.contact-stale { color: #c0392b; font-weight: 600; }

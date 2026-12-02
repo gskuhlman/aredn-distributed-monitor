@@ -531,7 +531,7 @@ const NodePage = {
                     node.antenna_height != null ? `height ${node.antenna_height} m` : null].filter(Boolean).join(', ') || 'N/A')}</td></tr>
                 <tr><td>Infrastructure:</td><td>${node.is_infrastructure ? `Yes${node.infrastructure_site ? ' (' + this.escapeHtml(node.infrastructure_site) + ')' : ''}` : 'No'}</td></tr>
                 <tr><td>First Seen:</td><td>${this.formatDate(node.first_seen)}</td></tr>
-                <tr><td>Last Seen:</td><td>${this.formatDate(node.last_seen)}</td></tr>
+                ${this.renderContactRows(node, this.data.contact)}
                 <tr><td>Status:</td><td>${this.getNodeStatusText(node)}</td></tr>
                 ${this.renderClockRow(this.data.clock)}
                 <tr><td>Supernode:</td><td>${node.is_supernode === 1 ? 'Yes' : 'No'}</td></tr>
@@ -1396,6 +1396,31 @@ const NodePage = {
 
     setStatus(text) {
         document.getElementById('node-page-status').textContent = text;
+    },
+
+    /** Last seen / last ping / last SSH, red when older than 3 scans (SSH: 3 of its rounds). */
+    renderContactRows(node, c) {
+        const cell = (v, tip) => {
+            if (!v || !v.at) return '<span class="contact-stale">never</span>';
+            return `<span class="${v.stale ? 'contact-stale' : ''}" title="${this.escapeHtml(tip)}">${this.formatDate(v.at.replace(' ', 'T'))}</span>`;
+        };
+        if (!c) return `<tr><td>Last Seen:</td><td>${this.formatDate(node.last_seen)}</td></tr>`;
+        const n = c.stale_scans || 3;
+        const scanTip = `Red: more than ${n} scans ago (before ${c.cutoff})`;
+        const seen = c.last_seen ? cell(c.last_seen, `Last answered the scanner's poll. ${scanTip}`) : this.formatDate(node.last_seen);
+        let ping = '<span class="contact-stale">never</span>';
+        if (c.last_ping) {
+            ping = cell(c.last_ping, `Newest answer to a scanner poll or a neighbour's ping. ${scanTip}`)
+                + (c.last_ping.via ? ` <small>(ping via ${this.escapeHtml(c.last_ping.via)})</small>` : ' <small>(scanner poll)</small>');
+        }
+        let ssh = '<small>not read over SSH</small>';
+        if (c.last_ssh) {
+            ssh = cell(c.last_ssh, `Last successful SSH login. Red: more than ${n} SSH rounds ago`);
+            if (c.last_ssh.error) ssh += ` <small class="contact-stale">(last try ${this.escapeHtml(c.last_ssh.last_try || '')}: ${this.escapeHtml(c.last_ssh.error)})</small>`;
+        }
+        return `<tr><td>Last Seen:</td><td>${seen}</td></tr>
+                <tr><td>Last Ping:</td><td>${ping}</td></tr>
+                <tr><td>Last SSH Login:</td><td>${ssh}</td></tr>`;
     },
 
     formatDate(value) {
