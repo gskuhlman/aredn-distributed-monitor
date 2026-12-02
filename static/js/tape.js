@@ -23,7 +23,25 @@ const Tape = {
             + (n.permanent ? ' · permanent node' : '');
         return `<div class="tape-row" title="${R7.esc(title)}"><span class="tape-name">${R7.node(n.name)}${n.permanent && !n.last_ok ? ' <small class="form-hint">off the air</small>' : ''}</span>
             ${this.arrow(n.scan_state)}<span class="tape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
-            <span class="tape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span></div>`;
+            <span class="tape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span>${this.contact(n.contact)}</div>`;
+    },
+
+    /** Last ping / last SSH login; red when older than 3 scans (SSH: 3 SSH rounds). */
+    contact(c) {
+        const when = (at) => (at.slice(0, 10) === this.localDay() ? at.slice(11, 16) : at.slice(5, 16));
+        const one = (label, v, extra) => {
+            if (!v || !v.at) return `<span class="contact-stale" title="${label}: never">${label} —</span>`;
+            return `<span class="${v.stale ? 'contact-stale' : ''}" title="${R7.esc(`Last ${label}: ${v.at}${extra || ''}${v.stale ? ' (more than 3 ' + (label === 'ssh' ? 'SSH rounds' : 'scans') + ' ago)' : ''}`)}">${label} ${R7.esc(when(v.at))}</span>`;
+        };
+        if (!c) return '<span class="tape-contact"></span>';
+        const ping = one('ping', c.last_ping, c.last_ping && c.last_ping.via ? `, via ${c.last_ping.via}` : ' (scanner poll)');
+        const ssh = c.last_ssh ? one('ssh', c.last_ssh, c.last_ssh.error ? ` (last error: ${c.last_ssh.error})` : '') : '';
+        return `<span class="tape-contact">${ping}${ssh ? ' ' + ssh : ''}</span>`;
+    },
+
+    localDay() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     },
 
     legend(d) {

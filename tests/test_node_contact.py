@@ -43,3 +43,16 @@ def test_ssh_staleness(mesh):
     assert node_contact.contact('a', now=now)['last_ssh']['stale'] is False
     b = node_contact.contact('b', now=now)['last_ssh']
     assert b['stale'] is True and b['error'] == 'timeout'
+
+
+def test_bulk_contacts_match_single(mesh):
+    now = datetime.now().replace(microsecond=0)
+    scans = [now - timedelta(minutes=m) for m in (20, 15, 10, 5)]
+    for t in scans:
+        _row('other', t)
+    _row('sq', scans[0])
+    _row('sq', scans[3] + timedelta(seconds=90), via='hap')
+    bulk = node_contact.contacts(['sq', 'other', 'nobody'], now=now)
+    assert bulk['sq']['last_ping']['via'] == 'hap' and bulk['sq']['last_ping']['stale'] is False
+    assert bulk['other']['last_ping']['via'] is None
+    assert bulk['nobody']['last_ping'] is None and bulk['nobody']['last_ssh'] is None

@@ -146,12 +146,18 @@ def report(hours=24, scope='all', link_type='all', search='', node=None, now=Non
         pass
     infra = database.get_infrastructure_nodes()
     quiet = database.quiet_node_names() if hide_quiet and not node else set()
+    try:
+        import node_contact
+        contact = node_contact.contacts(tapes.keys(), now)
+    except Exception:
+        contact = {}
     nodes, groups = [], {}
     for name, d in tapes.items():
         if name.startswith('mac-') or name in quiet:
             continue
         item = dict(d, name=name, callsign=callsign(name), is_infrastructure=name in infra,
-                    site=infra.get(name), explained=explained.get(name), scan_state=scan_state(name, scans))
+                    site=infra.get(name), explained=explained.get(name), scan_state=scan_state(name, scans),
+                    contact=contact.get(name))
         nodes.append(item)
         g = groups.setdefault(item['callsign'], {'callsign': item['callsign'], 'nodes': 0, 'on_air': 0})
         g['nodes'] += 1
