@@ -48,6 +48,17 @@
                     <button id="db-vacuum" class="btn btn-secondary" title="Rewrite the file to drop free pages; locks the database while it runs">VACUUM…</button>
                     <span id="db-status" class="form-hint"></span>
                 </div>
+                <h3>Analyst notes</h3>
+                <p class="form-hint">Markdown about this mesh for whoever works with a backup or download, person or AI:
+                    sites and radios, a timeline of changes, how to read some of the data, known findings. It goes into the
+                    data dictionary and into the <code>_readme</code> table of every backup and download. Admins can edit it;
+                    each save keeps the earlier version in the <code>analyst_notes</code> table.</p>
+                <textarea id="an-text" class="form-input" rows="18" style="width:100%;font-family:monospace;font-size:.85rem" spellcheck="true"></textarea>
+                <div class="admin-form">
+                    <button id="an-save" class="btn btn-primary">Save notes</button>
+                    <button id="an-reload" class="btn btn-secondary btn-small">Reload</button>
+                    <span id="an-status" class="form-hint"></span>
+                </div>
                 <h3>Tables</h3>
                 <div id="db-tables"></div>
                 <h3>Retention</h3>

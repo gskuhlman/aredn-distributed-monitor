@@ -1300,6 +1300,21 @@ def api_admin_database_schema():
         'Content-Disposition': 'attachment; filename="aredn_monitor-schema.md"', 'Cache-Control': 'no-store'})
 
 
+@app.route('/api/admin/analyst-notes', methods=['GET', 'POST'])
+def api_analyst_notes():
+    """Analyst notes (analyst_notes.py): GET the current Markdown (open, like
+    the data dictionary it is part of); POST {text} saves a new version (admins)."""
+    import analyst_notes
+    if request.method == 'GET':
+        return jsonify(analyst_notes.current() or {'text': '', 'author': None, 'saved_at': None, 'versions': 0})
+    if not auth.is_admin():
+        return _need_admin()
+    try:
+        return jsonify(analyst_notes.save((request.get_json(silent=True) or {}).get('text'), auth.current_user()))
+    except ValueError as exc:
+        return _json_error(exc, 400)
+
+
 @app.route('/api/admin/database/vacuum', methods=['POST'])
 def api_admin_database_vacuum():
     try:

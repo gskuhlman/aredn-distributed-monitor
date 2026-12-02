@@ -23,6 +23,8 @@ const Admin = {
             if (window.confirm('Run VACUUM now? The database is locked while it runs (a minute or more on a large file); '
                 + 'scans and pages wait for it.')) this.dbAction('vacuum', 'VACUUM running…');
         });
+        on('an-save', () => this.saveNotes());
+        on('an-reload', () => this.loadNotes());
         on('ds-refresh', () => this.loadDs());
         on('ssh-refresh', () => this.loadSsh());
         on('ssh-collect-all', () => this.collectSsh());
@@ -30,6 +32,7 @@ const Admin = {
         document.addEventListener('auth-changed', () => this.loadAuth());
         this.loadAuth();
         this.loadDb();
+        this.loadNotes();
         this.loadDs();
         this.loadSsh();
     },
@@ -108,6 +111,32 @@ const Admin = {
         let i = 0;
         while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
         return `${b.toFixed(i ? 1 : 0)} ${u[i]}`;
+    },
+
+    // Analyst notes (analyst_notes.py): Markdown carried in every backup's _readme.
+    async loadNotes() {
+        const status = document.getElementById('an-status');
+        if (!status) return;
+        try {
+            const d = await (await fetch('/api/admin/analyst-notes')).json();
+            document.getElementById('an-text').value = d.text || '';
+            status.textContent = d.saved_at ? `Saved ${d.saved_at}${d.author ? ' by ' + d.author : ''} · ${d.versions} version(s)` : 'Nothing saved yet.';
+        } catch (e) { status.textContent = 'Could not load the notes.'; }
+    },
+
+    async saveNotes() {
+        const status = document.getElementById('an-status');
+        const btn = document.getElementById('an-save');
+        btn.disabled = true;
+        status.textContent = 'Saving…';
+        try {
+            const r = await fetch('/api/admin/analyst-notes', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: document.getElementById('an-text').value }) });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || `Failed (${r.status})`);
+            status.textContent = `Saved ${d.saved_at}${d.author ? ' by ' + d.author : ''} · ${d.versions} version(s)`;
+        } catch (e) { status.textContent = e.message; }
+        btn.disabled = false;
     },
 
     async loadDb() {

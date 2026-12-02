@@ -310,6 +310,9 @@ TABLES = {
         'callsign': 'lower case; matches the first part of node names', 'name': 'operator name',
         'show_name': '1 = name shown on node pages', 'password_hash': 'SENSITIVE', 'email': 'SENSITIVE',
         'ntfy_topic': 'SENSITIVE', 'is_admin': '1 = admin', 'infra_team': '1 = gets infrastructure alerts'}),
+    'analyst_notes': ('Records', 'Admin-written notes about this mesh (sites, timeline, how to read the data, known findings); '
+                      'the newest row is current and is printed in _readme as "About this mesh".', {
+        'text': 'Markdown', 'author': 'who saved it', 'saved_at': 'when'}),
     'audit_log': ('Records', 'Every change request made through the app (who, what, when).', {
         'body': 'SENSITIVE: request body', 'client': 'SENSITIVE: client address'}),
 
@@ -377,11 +380,29 @@ def describe(conn):
     return out
 
 
+def _demote(text):
+    """Push the notes' headings down two levels so they sit under ours."""
+    out = []
+    for line in text.split('\n'):
+        if line.startswith('#'):
+            hashes = len(line) - len(line.lstrip('#'))
+            line = '#' * min(6, hashes + 2) + line[hashes:]
+        out.append(line)
+    return '\n'.join(out)
+
+
 def markdown(conn, generated_at=None):
     tables = describe(conn)
     lines = [OVERVIEW.rstrip(), '']
     if generated_at:
         lines += [f'Generated {generated_at}.', '']
+    import analyst_notes
+    notes = analyst_notes.current(conn)
+    if notes and notes['text']:
+        lines += ['## About this mesh (analyst notes)', '',
+                  f"Written by the monitor's admins (table `analyst_notes`, last saved {notes['saved_at']}"
+                  f"{' by ' + notes['author'] if notes['author'] else ''}). Trust the data over these notes where they differ.", '',
+                  _demote(notes['text']), '']
     lines += ['## Tables', '']
     for area in AREAS:
         group = [t for t in tables if t['area'] == area]
