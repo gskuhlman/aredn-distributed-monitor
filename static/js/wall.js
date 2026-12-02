@@ -173,13 +173,28 @@
         return a ? `<span class="scan-arrow scan-${state}" title="${a[1]}">${a[0]}</span>` : '<span class="scan-arrow"></span>';
     }
 
+    // Last ping / last SSH, same rules as the Status page (red = more than 3 scans / SSH rounds ago).
+    function contact(c) {
+        if (!c) return '<span class="wtape-contact"></span>';
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const one = (label, v, extra) => {
+            if (!v || !v.at) return `<span class="contact-stale">${label} —</span>`;
+            const when = v.at.slice(0, 10) === today ? v.at.slice(11, 16) : v.at.slice(5, 16);
+            return `<span class="${v.stale ? 'contact-stale' : ''}" title="${esc(`Last ${label}: ${v.at}${extra || ''}`)}">${label} ${esc(when)}</span>`;
+        };
+        const ping = one('ping', c.last_ping, c.last_ping && c.last_ping.via ? `, via ${c.last_ping.via}` : '');
+        const ssh = c.last_ssh ? ' ' + one('ssh', c.last_ssh, c.last_ssh.error ? ` (${c.last_ssh.error})` : '') : '';
+        return `<span class="wtape-contact">${ping}${ssh}</span>`;
+    }
+
     function tape(data) {
         document.getElementById('wall-headline').textContent = data.headline ? data.headline.text : '';
         const el = document.getElementById('wall-tape');
         const rows = data.nodes.slice().sort((a, b) => (b.is_infrastructure - a.is_infrastructure) || a.name.localeCompare(b.name));
         el.innerHTML = rows.map(n => `<div class="wtape-row"><span class="wtape-name${n.is_infrastructure ? ' infra' : ''}">${esc(n.name)}</span>
             ${scanArrow(n.scan_state)}<span class="wtape-bar">${[...n.tape].map(c => `<i class="ts-${c === '-' ? 'n' : c}"></i>`).join('')}</span>
-            <span class="wtape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span></div>`).join('');
+            <span class="wtape-pct">${n.heard_pct == null ? '' : Math.round(n.heard_pct) + '%'}</span>${contact(n.contact)}</div>`).join('');
     }
 
     function storm(s) {

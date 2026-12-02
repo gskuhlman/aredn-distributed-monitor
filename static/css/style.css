@@ -2862,6 +2862,10 @@ tr.site-down td { opacity: 0.65; }
 
 .wtape-row, .tape-row { display: grid; grid-template-columns: 220px 14px 1fr 44px; align-items: center; gap: 8px; font-size: .85rem; }
 .wtape-name.infra { color: #85c1e9; font-weight: 600; }
+.wtape-row { grid-template-columns: 220px 14px 1fr 44px 140px; }
+.wtape-contact { font-size: .75rem; white-space: nowrap; overflow: hidden; color: #98a6b4; font-variant-numeric: tabular-nums; }
+.wtape-contact span + span { margin-left: 6px; }
+.wtape-contact .contact-stale { color: #ff6b5b; }
 .wtape-bar, .tape-bar { display: flex; height: 12px; }
 .wtape-bar i, .tape-bar i { flex: 1; min-width: 0; }
 .wtape-pct, .tape-pct { text-align: right; font-variant-numeric: tabular-nums; }
@@ -2880,7 +2884,8 @@ tr.site-down td { opacity: 0.65; }
 @media (max-width: 700px) {
     .wall-grid { grid-template-columns: 1fr; } .wall-body { overflow: auto; } .wall { height: auto; }
     .wtape-row, .tape-row { grid-template-columns: 120px 14px 1fr 38px; }
-    .tape-row { grid-template-columns: 110px 14px 1fr 34px 70px; }
+    .tape-row, .wtape-row { grid-template-columns: 110px 14px 1fr 34px 70px; }
+    .wtape-contact span { display: block; } .wtape-contact span + span { margin-left: 0; }
     .tape-contact span { display: block; } .tape-contact span + span { margin-left: 0; }
 }
 
