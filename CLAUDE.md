@@ -494,3 +494,5 @@ Infrastructure nodes (towers/high sites, marked like Selected nodes) appear as a
   on the node page (`NodePage.qrzLink`).
 - Power advisor: infrastructure radios are refused unless `auth.is_admin()` (then `admin_override`).
 - Operator names: `users.name` is private; it's shown publicly (node page, after QRZ) only when `show_name` is on (`users.shown_name()`).
+
+- **sysinfo path fallback (`sysinfo_http.py`):** AREDN nightlies from 2026-12-01 (e.g. 20261201-c3fb154b) return 404 for `/cgi-bin/sysinfo.json` and serve the same JSON at `/a/sysinfo`. `sysinfo_http.get(url, timeout)` tries the old path and retries `/a/sysinfo` only on 404; used by scanner, align, gateway, collector_health, infra_audit; voip_proto adds `/a/sysinfo` as a last candidate. Symptom without it: node pings and SSH works but the scanner reports it 'left scan scope'.

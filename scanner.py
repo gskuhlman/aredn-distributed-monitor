@@ -6,6 +6,7 @@ Handles node discovery and polling
 import json
 import re
 import requests
+import sysinfo_http
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -94,7 +95,7 @@ def fetch_fail_reason(exc):
 def fetch_node_info(url):
     """Fetch sysinfo.json from a node"""
     try:
-        response = requests.get(url, timeout=config.REQUEST_TIMEOUT)
+        response = sysinfo_http.get(url, config.REQUEST_TIMEOUT)
         response.raise_for_status()
         data = response.json()
         _fetch_failures.pop(url, None)

@@ -17,6 +17,7 @@ import time
 from datetime import datetime
 
 import requests
+import sysinfo_http
 
 import config
 import database
@@ -70,7 +71,7 @@ def read(node):
     url = f'http://{host}/cgi-bin/sysinfo.json?lqm=1'
     started = time.monotonic()
     try:
-        resp = requests.get(url, timeout=config.ALIGN_TIMEOUT_SECONDS)
+        resp = sysinfo_http.get(url, config.ALIGN_TIMEOUT_SECONDS)
         resp.raise_for_status()
         data = resp.json()
     except (requests.RequestException, ValueError) as exc:

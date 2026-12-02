@@ -16,6 +16,7 @@ import threading
 import time
 
 import requests
+import sysinfo_http
 
 import config
 import database
@@ -54,8 +55,8 @@ def probe(host=None):
     node is too loaded for the full LQM/hosts/services request)."""
     host = host or starting_node_host()
     try:
-        response = requests.get(f"http://{host}/cgi-bin/sysinfo.json",
-                                timeout=config.REQUEST_TIMEOUT)
+        response = sysinfo_http.get(f"http://{host}/cgi-bin/sysinfo.json",
+                                    config.REQUEST_TIMEOUT)
         response.raise_for_status()
         response.json()
         ok = True

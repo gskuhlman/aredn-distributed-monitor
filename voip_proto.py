@@ -422,6 +422,7 @@ def fetch_aredn_sysinfo(node_url):
     if parsed.port is None:
         host = parsed.hostname or ""
         candidates.append(f"{parsed.scheme}://{host}:8080/cgi-bin/sysinfo.json?{qs}")
+    candidates.append(f"{base}/a/sysinfo?{qs}")  # nightlies from Dec 2026 dropped the old path
     errors = []
     for url in candidates:
         try:
@@ -438,8 +439,8 @@ def fetch_hop_sysinfo(ip, timeout=1.5):
     """Best-effort short-timeout sysinfo lookup for a mesh hop IP."""
     qs = urllib.parse.urlencode({"link_info": 1, "nodes": 1, "lqm": 1})
     errors = []
-    for base in (f"http://{ip}:8080", f"http://{ip}"):
-        url = f"{base}/cgi-bin/sysinfo.json?{qs}"
+    for url in (f"http://{ip}:8080/cgi-bin/sysinfo.json?{qs}", f"http://{ip}/cgi-bin/sysinfo.json?{qs}",
+                f"http://{ip}/a/sysinfo?{qs}"):  # nightlies from Dec 2026 dropped the old path
         try:
             data = http_json(url, timeout=timeout)
             data["ok"] = True

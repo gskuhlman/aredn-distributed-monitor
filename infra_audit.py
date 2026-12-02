@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import requests
+import sysinfo_http
 
 import band_check
 import config
@@ -148,7 +149,7 @@ def refresh_radio_configs(names):
         if not ip:
             return name, None, 'no IP address'
         try:
-            resp = requests.get(f'http://{ip}/cgi-bin/sysinfo.json?lqm=1', timeout=config.REQUEST_TIMEOUT * 2)
+            resp = sysinfo_http.get(f'http://{ip}/cgi-bin/sysinfo.json?lqm=1', config.REQUEST_TIMEOUT * 2)
             resp.raise_for_status()
             return name, resp.json(), None
         except (requests.RequestException, ValueError) as exc:

@@ -30,6 +30,7 @@ from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
 import requests
+import sysinfo_http
 
 import config
 import database
@@ -215,8 +216,8 @@ def measure():
         if not m['error_class']:
             started = time.perf_counter()
             try:
-                resp = requests.get(f"http://{host}:{port}/cgi-bin/sysinfo.json" if port != 80
-                                    else f"http://{host}/cgi-bin/sysinfo.json", timeout=config.REQUEST_TIMEOUT)
+                resp = sysinfo_http.get(f"http://{host}:{port}/cgi-bin/sysinfo.json" if port != 80
+                                       else f"http://{host}/cgi-bin/sysinfo.json", config.REQUEST_TIMEOUT)
                 resp.raise_for_status()
                 data = resp.json()
                 m['http_ms'] = _ms(started)
