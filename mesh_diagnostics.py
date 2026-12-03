@@ -1320,7 +1320,7 @@ def consolidate_pairs(findings):
             'category': 'link_combined',
             'category_label': CATEGORY_LABELS['link_combined'],
             'categories': sorted({x['category'] for x in items}),
-            'title': f"{a} ↔ {b}: {len(items)} related problems ({', '.join(labels).lower()})",
+            'title': f"{a} ↔ {b}: {len(items)} related problems ({'; '.join(labels)})",
             'nodes': [a, b],
             'subject': f'{a} ↔ {b}',
             'detail': (f"{len(items)} findings name this link ({worst} {top['severity']}). They usually share one "
