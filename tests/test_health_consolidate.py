@@ -34,3 +34,14 @@ def test_pair_findings_combined_at_worst_severity():
 def test_warning_only_pair_combined_as_warning():
     out = consolidate_pairs([f('warning', 'retries', ['x', 'y'], 'r1'), f('warning', 'retries', ['y', 'x'], 'r2')])
     assert len(out) == 1 and out[0]['severity'] == 'warning' and len(out[0]['causes']) == 2
+
+
+def test_snr_imbalance_names_both_radios():
+    from mesh_diagnostics import _Findings, _check_link_pairs
+    f = _Findings()
+    # col-w hears sq at 48 dB; sq hears col-w at only 30 dB, so col-w's signal is the weak one.
+    rf = {('col-w', 'sq'): {'status': 'good', 'snr': 48, 'rev_snr': 30, 'link_type': 'RF'}}
+    _check_link_pairs(f, rf, {}, {'col-w', 'sq'}, set())
+    x = next(i for i in f.items if i['category'] == 'snr_imbalance')
+    assert 'col-w transmitting with less power than sq' in x['detail']
+    assert 'raise col-w or lower sq' in x['recommendation']

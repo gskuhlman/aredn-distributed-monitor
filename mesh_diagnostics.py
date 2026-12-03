@@ -380,10 +380,13 @@ def _check_link_pairs(f, rf_index, node_noise, scope, polled_scope):
                     fix = (f'Hunt the interference at {weak_rx} (co-located radios, other Part 15 gear, a '
                            f'near-far neighbor); try another channel or add antenna isolation.')
                 else:
+                    # The weak direction is sent by weak_tx (the radio that hears well);
+                    # the strong direction is sent by the weak receiver.
+                    strong_tx = weak_rx
                     cause = (f'Noise floors are similar, so the usual cause is {weak_tx} transmitting with less '
-                             f'power or antenna gain than {strong_rx}, or a one-sided obstruction/aim problem.')
-                    fix = (f'Equalize TX power (raise {weak_tx} or lower {strong_rx}), and check antenna aim, '
-                           f'gain and feedline on {weak_tx}.')
+                             f'power than {strong_tx}, or a one-sided obstruction/aim problem.')
+                    fix = (f'Equalize TX power (raise {weak_tx} or lower {strong_tx}), and check the antenna aim '
+                           f'and feedline on {weak_tx}.')
                 f.add(
                     severity, 'snr_imbalance',
                     f'{gap:.0f} dB SNR imbalance on {src} ↔ {tgt}',
