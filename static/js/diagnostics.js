@@ -122,7 +122,7 @@ const DiagnosticsModule = {
         const findings = (h.findings || []).filter(f => {
             if (sevFilter === 'critical' && f.severity !== 'critical') return false;
             if (sevFilter === 'warning' && f.severity === 'info') return false;
-            if (catFilter !== 'all' && f.category !== catFilter) return false;
+            if (catFilter !== 'all' && f.category !== catFilter && !(f.categories || []).includes(catFilter)) return false;
             const nodes = f.nodes || [];
             if (search && !nodes.some(n => String(n).toLowerCase().includes(search))
                 && !String(f.title).toLowerCase().includes(search)) return false;
@@ -177,7 +177,7 @@ const DiagnosticsModule = {
                 </summary>
                 <div class="mh-body">
                     <p>${this.esc(f.detail)}</p>
-                    <p><strong>Suggested fix:</strong> ${this.esc(f.recommendation)}</p>
+                    ${f.causes ? this.renderCauses(f.causes, h.generated_at) : `<p><strong>Suggested fix:</strong> ${this.esc(f.recommendation)}</p>`}
                     ${f.evidence?.power_advisor ? `<p><a href="/nodes/${encodeURIComponent(f.evidence.power_advisor.node)}?power_cut=${encodeURIComponent(f.evidence.power_advisor.cut_db)}#power-advisor"
                         target="_blank" rel="noopener">Open the power advisor for ${this.esc(f.evidence.power_advisor.node)}
                         (${this.esc(f.evidence.power_advisor.cut_db)} dB cut)</a></p>` : ''}
@@ -193,6 +193,17 @@ const DiagnosticsModule = {
     },
 
     findingTime(f, generatedAt) { return R7.findingTime(f, generatedAt); },
+
+    // Causes of a combined link finding (several findings on one node pair).
+    renderCauses(causes, generatedAt) {
+        return `<ol class="mh-causes">${causes.map(c => `<li>
+            <span class="mh-sev mh-sev-${this.esc(c.severity)}">${this.esc(c.severity)}</span>
+            <span class="mh-cat">${this.esc(c.category_label)}</span>
+            <strong>${this.esc(c.title)}</strong> ${this.findingTime(c, generatedAt)}
+            <div>${this.esc(c.detail)}</div>
+            <div><em>Suggested fix:</em> ${this.esc(c.recommendation)}</div>
+        </li>`).join('')}</ol>`;
+    },
 
     // ---- selected-node sets (same logic as the Nodes page) ----
     selectedNodeNames() {

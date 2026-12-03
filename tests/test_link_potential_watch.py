@@ -45,9 +45,10 @@ def test_single_stream_link_is_found_without_prometheus(mesh):
     assert m['source'] == 'lqm' and m['basis'] == 'rate' and (1, 3) in m['fits'] and m['supports'] == 9
     assert 'MCS 3 on 1 stream or MCS 1 on 2 streams' in prom_watch.describe_low_mcs(m)
     report = mesh_diagnostics.run_health_check(24)
-    cats = {f['category'] for f in report['findings']}
+    flat = [c for f in report['findings'] for c in (f.get('causes') or [f])]
+    cats = {f['category'] for f in flat}
     assert 'mcs' in cats
-    mcs = next(f for f in report['findings'] if f['category'] == 'mcs')
+    mcs = next(f for f in flat if f['category'] == 'mcs')
     assert 'one polarisation' in mcs['detail']
 
 

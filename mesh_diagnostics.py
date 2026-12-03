@@ -89,6 +89,7 @@ SPOF_WARNING_NODES = 3     # cut-off nodes for a single point of failure warning
 SEVERITY_ORDER = {'critical': 0, 'warning': 1, 'info': 2}
 
 CATEGORY_LABELS = {
+    'link_combined': 'Several problems on one link',
     'band_edge': 'Outside the ham band',
     'near_far': 'Near-far / overpowering radio',
     'snr_imbalance': 'SNR imbalance',
@@ -1249,11 +1250,15 @@ def run_health_check(hours=24, node_filter='all', hide_quiet=False):
         kept = [x for x in findings if not database.quiet_finding(x.get('nodes'), quiet)]
         quiet_hidden = len(findings) - len(kept)
         findings = kept
+    findings = consolidate_pairs(findings)
     by_severity = defaultdict(int)
     by_category = defaultdict(int)
     for item in findings:
         by_severity[item['severity']] += 1
-        by_category[item['category']] += 1
+        # A combined link finding counts under each of its causes' categories,
+        # so the category chips still find it.
+        for cat in item.get('categories') or [item['category']]:
+            by_category[cat] += 1
 
     out_of_scope = sorted(n['name'] for n in nodes if n.get('is_active') and n['name'] not in scope)
     return {
@@ -1278,6 +1283,56 @@ def run_health_check(hours=24, node_filter='all', hide_quiet=False):
         'findings': findings,
         'node_labels': _mac_labels(findings),
     }
+
+
+def consolidate_pairs(findings):
+    """One finding per node pair: when several findings name the same two
+    nodes (packet loss each way, VoIP, SNR imbalance, ...), they are usually one
+    problem, so they become a single finding at the worst severity with the
+    originals listed under `causes`. Single findings and findings naming one
+    node or more than two pass through unchanged. Order is kept by severity."""
+    groups, order = {}, []
+    for f in findings:
+        nodes = f.get('nodes') or []
+        key = frozenset(nodes) if len(nodes) == 2 and nodes[0] != nodes[1] else id(f)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(f)
+    out = []
+    for key in order:
+        items = groups[key]
+        if len(items) == 1:
+            out.append(items[0])
+            continue
+        items = sorted(items, key=lambda x: (SEVERITY_ORDER.get(x['severity'], 9), x['category'], x.get('title', '')))
+        top = items[0]
+        a, b = top['nodes'][0], top['nodes'][1]
+        labels = []
+        for x in items:
+            if x['category_label'] not in labels:
+                labels.append(x['category_label'])
+        worst = sum(1 for x in items if x['severity'] == top['severity'])
+        firsts = [x['first_seen'] for x in items if x.get('first_seen')]
+        lasts = [x['last_seen'] for x in items if x.get('last_seen')]
+        out.append({
+            'severity': top['severity'],
+            'category': 'link_combined',
+            'category_label': CATEGORY_LABELS['link_combined'],
+            'categories': sorted({x['category'] for x in items}),
+            'title': f"{a} ↔ {b}: {len(items)} related problems ({', '.join(labels).lower()})",
+            'nodes': [a, b],
+            'subject': f'{a} ↔ {b}',
+            'detail': (f"{len(items)} findings name this link ({worst} {top['severity']}). They usually share one "
+                       "cause, so start with the worst one; the others often clear with it. Each is listed below."),
+            'recommendation': top['recommendation'],
+            'evidence': top.get('evidence') or {},
+            'causes': items,
+            **({'first_seen': min(firsts)} if firsts else {}),
+            **({'last_seen': max(lasts)} if lasts else {}),
+        })
+    out.sort(key=lambda x: SEVERITY_ORDER.get(x['severity'], 9))
+    return out
 
 
 def _mac_labels(findings):

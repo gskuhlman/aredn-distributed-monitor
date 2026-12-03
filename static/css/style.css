@@ -3160,3 +3160,8 @@ tr.site-down td { opacity: 0.65; }
 .node-mini-map { height: 240px; width: 100%; max-width: 640px; border-radius: 6px; border: 1px solid var(--border-color, #ccc); }
 @media (max-width: 600px) { .node-mini-map { height: 200px; } }
 .contact-stale { color: #c0392b; font-weight: 600; }
+
+/* Mesh Health: causes listed under a combined link finding */
+.mh-causes { margin: 6px 0 8px 18px; padding: 0; }
+.mh-causes li { margin: 0 0 8px; }
+.mh-causes li > div { margin-top: 2px; }
