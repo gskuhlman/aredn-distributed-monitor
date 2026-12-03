@@ -896,6 +896,36 @@ const NodePage = {
 
     chartHours: 24,
 
+    /** Link history (these four charts) is only kept for radio links. A node
+     *  with no radio links, such as a site router on cable links, gets a note
+     *  in place of four empty charts. */
+    renderNoRadioNote() {
+        const charts = document.querySelector('.node-page-charts');
+        if (!charts) return;
+        const links = this.data.all_links || [];
+        const radio = links.some(l => String(l.link_type || '').toUpperCase() === 'RF');
+        const history = (this.data.quality_history || []).length || (this.data.ping_history || []).length;
+        const noRadio = links.length > 0 && !radio && !history;
+        let note = document.getElementById('np-no-radio-note');
+        if (noRadio && !note) {
+            note = document.createElement('p');
+            note.id = 'np-no-radio-note';
+            note.className = 'form-hint';
+            charts.parentNode.insertBefore(note, charts);
+        }
+        if (note) {
+            const types = [...new Set(links.map(l => l.link_type).filter(Boolean))].join(', ');
+            note.textContent = noRadio
+                ? `This node has only cable or tunnel links (${types}); these charts cover radio links. `
+                  + 'See Node Health above for its own ping, uptime and load, and Connected Nodes below for its links.'
+                : '';
+            note.hidden = !noRadio;
+        }
+        charts.hidden = noRadio;
+        const range = document.getElementById('np-chart-hours');
+        if (range) range.hidden = noRadio;
+    },
+
     /** 1H / 6H / 12H / 24H over the 24 h the page loads (as the Nodes list's old Details panel had). */
     bindChartHours() {
         const box = document.getElementById('np-chart-hours');
@@ -913,6 +943,7 @@ const NodePage = {
     renderCharts() {
         this.initCharts();
         this.bindChartHours();
+        this.renderNoRadioNote();
         const since = Date.now() - this.chartHours * 3600e3;
         const recent = rows => rows.filter(row => { const t = new Date(row.timestamp).getTime(); return isNaN(t) || t >= since; });
         const qualityHistory = recent(this.data.quality_history || []);
