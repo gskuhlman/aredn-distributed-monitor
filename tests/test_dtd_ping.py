@@ -47,3 +47,25 @@ def test_round_skips_when_off_the_mesh(mesh, monkeypatch):
     monkeypatch.setattr(gateway, 'unreachable_message', lambda: 'off mesh')
     assert dtd_ping.run_round() == 0
     assert dtd_ping.history('hub') == {}
+
+
+def test_cable_alarm_after_two_bad_rounds_and_clears(mesh):
+    import database
+    from datetime import datetime, timedelta
+    t0 = datetime(2026, 12, 5, 12, 0)
+    good = {'min': 0.9, 'avg': 1.1, 'max': 1.4, 'loss': 0.0}
+    bad = {'min': 0.9, 'avg': 1.1, 'max': 9, 'loss': 40.0}
+    assert dtd_ping.evaluate([('hub', 's1', bad)], t0) == []
+    ev = dtd_ping.evaluate([('hub', 's1', None)], t0 + timedelta(minutes=5))
+    assert [e[0] for e in ev] == ['cable_link_poor'] and 'Cable link to s1' in ev[0][2]
+    assert dtd_ping.alarms()[0]['target_node'] == 's1'
+    assert dtd_ping.evaluate([('hub', 's1', good)], t0 + timedelta(minutes=10)) == []
+    ev = dtd_ping.evaluate([('hub', 's1', good)], t0 + timedelta(minutes=15))
+    assert [e[0] for e in ev] == ['cable_link_ok'] and dtd_ping.alarms() == []
+    with database.get_connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM events WHERE event_type LIKE 'cable_link%'").fetchone()[0] == 2
+
+
+def test_judge_slow_cable():
+    assert 'ms average' in dtd_ping.judge({'avg': 35.0, 'loss': 0.0})
+    assert dtd_ping.judge({'avg': 1.2, 'loss': 0.0}) is None

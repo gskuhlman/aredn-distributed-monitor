@@ -10,6 +10,11 @@ an overloaded node.
 
 Rows go to dtd_ping_history (not link_history, whose ping aggregates are RF).
 Pings from one router run one at a time; routers run in parallel.
+
+Cable alarm (TODO #144): a pair with loss >= ALARM_LOSS_PCT or an average over
+ALARM_MS in ALARM_ROUNDS rounds in a row logs `cable_link_poor` (warning, node =
+the pinging end, "Cable link to <peer>: ..."); as many good rounds clear it
+(`cable_link_ok`). State in dtd_ping_state; maintenance windows respected.
 """
 import logging
 from collections import defaultdict
@@ -22,6 +27,9 @@ import rf_stats
 
 logger = logging.getLogger(__name__)
 TS_FMT = '%Y-%m-%d %H:%M:%S'
+ALARM_LOSS_PCT = 20.0
+ALARM_MS = 20.0          # self-test marginal limit for a cable hop
+ALARM_ROUNDS = 2
 _tables_ready = False
 
 
@@ -39,6 +47,11 @@ def ensure_tables():
                             ping_loss REAL, jitter REAL)''')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_dtd_ping_src ON dtd_ping_history(source_node, timestamp)')
         conn.execute('CREATE INDEX IF NOT EXISTS idx_dtd_ping_tgt ON dtd_ping_history(target_node, timestamp)')
+        conn.execute('''CREATE TABLE IF NOT EXISTS dtd_ping_state (
+                            source_node TEXT NOT NULL, target_node TEXT NOT NULL,
+                            active INTEGER NOT NULL DEFAULT 0, bad_count INTEGER NOT NULL DEFAULT 0,
+                            good_count INTEGER NOT NULL DEFAULT 0, since TEXT, detail TEXT, updated_at TEXT,
+                            PRIMARY KEY (source_node, target_node))''')
         conn.commit()
     _tables_ready = True
 
@@ -79,11 +92,11 @@ def record(src, dst, res, now=None):
 
 
 def _ping_from(src, jobs):
-    """Ping each cabled peer of one router in turn."""
+    """Ping each cabled peer of one router in turn; [(src, dst, res)] recorded."""
     node = database.get_node(src)
     if not node or not node.get('ip') or not node.get('is_active'):
-        return 0  # router not answering: its own node record shows that
-    done = 0
+        return []  # router not answering: its own node record shows that
+    done = []
     for dst in jobs:
         peer = database.get_node(dst)
         addr = (peer or {}).get('ip') or dst
@@ -95,8 +108,68 @@ def _ping_from(src, jobs):
         if res is None and gateway.failure_is_ours():
             return done  # our own path onto the mesh is gone
         record(src, dst, res)
-        done += 1
+        done.append((src, dst, res))
     return done
+
+
+def judge(res):
+    """Problem text for one round's result, or None when the cable looks fine."""
+    if not res:
+        return 'no answer (100% loss)'
+    loss, avg = res.get('loss'), res.get('avg')
+    bits = []
+    if loss is not None and loss >= ALARM_LOSS_PCT:
+        bits.append(f'{loss:.0f}% loss')
+    if avg is not None and avg > ALARM_MS:
+        bits.append(f'{avg:.1f} ms average (a cable answers in about 1 ms)')
+    return ', '.join(bits) or None
+
+
+def evaluate(results, now=None):
+    """Update the alarm state from one round; returns the events logged."""
+    import maintenance
+    ensure_tables()
+    now_s = (now or datetime.now()).strftime(TS_FMT)
+    events = []
+    with database.get_connection() as conn:
+        for src, dst, res in results:
+            row = conn.execute('SELECT * FROM dtd_ping_state WHERE source_node = ? AND target_node = ?',
+                               (src, dst)).fetchone()
+            st = dict(row) if row else {'active': 0, 'bad_count': 0, 'good_count': 0, 'since': None, 'detail': None}
+            problem = judge(res)
+            if problem:
+                st['bad_count'] += 1
+                st['good_count'] = 0
+                st['detail'] = problem
+                if not st['active'] and st['bad_count'] >= ALARM_ROUNDS:
+                    if maintenance.is_in_maintenance(src, peer=dst):
+                        st['bad_count'] = 0
+                    else:
+                        st['active'], st['since'] = 1, now_s
+                        events.append(('cable_link_poor', src, f'Cable link to {dst}: {problem} in '
+                                       f'{ALARM_ROUNDS} rounds in a row. Check the cable, the switch port and '
+                                       f'both nodes\' load.', 'warning'))
+            else:
+                st['good_count'] += 1
+                st['bad_count'] = 0
+                if st['active'] and st['good_count'] >= ALARM_ROUNDS:
+                    st['active'], st['since'] = 0, None
+                    events.append(('cable_link_ok', src, f'Cable link to {dst}: answering normally again', 'info'))
+            conn.execute('''INSERT OR REPLACE INTO dtd_ping_state (source_node, target_node, active, bad_count,
+                                good_count, since, detail, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+                         (src, dst, st['active'], st['bad_count'], st['good_count'], st['since'], st['detail'], now_s))
+        conn.commit()
+    for ev in events:
+        database.log_event(*ev)
+    return events
+
+
+def alarms():
+    """Active cable alarms [{source_node, target_node, since, detail}]."""
+    ensure_tables()
+    with database.get_connection() as conn:
+        return [dict(r) for r in conn.execute('SELECT source_node, target_node, since, detail FROM dtd_ping_state '
+                                              'WHERE active = 1 ORDER BY since')]
 
 
 def run_round():
@@ -111,11 +184,15 @@ def run_round():
     try:
         import eventlet
         pool = eventlet.GreenPool(min(8, len(by_src)))
-        total = sum(pool.starmap(_ping_from, by_src.items()))
+        results = [r for part in pool.starmap(_ping_from, by_src.items()) for r in part]
     except ImportError:
-        total = sum(_ping_from(s, d) for s, d in by_src.items())
-    logger.info('DtD ping round: %d cable links from %d routers', total, len(by_src))
-    return total
+        results = [r for s, d in by_src.items() for r in _ping_from(s, d)]
+    logger.info('DtD ping round: %d cable links from %d routers', len(results), len(by_src))
+    try:
+        evaluate(results)
+    except Exception:
+        logger.exception('DtD cable alarm check failed')
+    return len(results)
 
 
 def history(name, hours=24):

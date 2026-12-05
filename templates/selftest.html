@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self-Test - AREDN Network Monitor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container node-page selftest-page">
+        <header class="header">
+            <div class="header-left">
+                <a href="/" class="btn btn-secondary">&larr; Monitor</a>
+                <h1>Self-Test</h1>
+            </div>
+            <div class="header-controls">
+                <span class="tz-label" title="All times shown are local {{ tz_name }} time">{{ tz_label }}</span>
+                <button id="stp-refresh" class="btn btn-secondary btn-small">Refresh</button>
+            </div>
+        </header>
+        <main class="node-page-content">
+            <section class="node-page-section">
+                <h2>Every node's newest self-test</h2>
+                <p class="form-hint">Each node's newest stored self-test, from the node page button or the nightly run of
+                    every infrastructure node (no neighbours). "Worse" and "better" compare with that node's run before.
+                    Click a node for its page and the full results. Nothing here changes a node.</p>
+                <div class="report-actions">
+                    <button id="stp-nightly" class="btn btn-primary">Test all infrastructure nodes now</button>
+                    <span id="stp-nightly-status" class="form-hint"></span>
+                </div>
+                <div id="stp-grid">Loading…</div>
+            </section>
+            <section class="node-page-section">
+                <h2>Cable link alarms</h2>
+                <p class="form-hint">Cabled (DtD) pairs whose 5-minute ping from the router end lost 20%+ or averaged
+                    over 20 ms in two rounds in a row.</p>
+                <div id="stp-cable">Loading…</div>
+            </section>
+            <section class="node-page-section">
+                <h2>Pending radio work</h2>
+                <p class="form-hint">Planned changes on nodes. Each item is ticked off by itself once the node reports the
+                    planned value (checked after every scan); "manual" items are ticked by hand. Channel moves are best
+                    tracked as a rollout from the channel planner.</p>
+                <div id="stp-plan">Loading…</div>
+                <form id="stp-plan-add" class="admin-form">
+                    <input class="form-input" name="node" placeholder="node name" required>
+                    <select class="form-input" name="kind"></select>
+                    <input class="form-input" name="target" placeholder="target (5915/20, 43, plausible, west, off…)">
+                    <input class="form-input" name="note" placeholder="note">
+                    <button class="btn btn-secondary btn-small" type="submit">Add item</button>
+                    <span id="stp-plan-status" class="form-hint"></span>
+                </form>
+            </section>
+            <section class="node-page-section">
+                <h2>Test catalog</h2>
+                <p class="form-hint">Every test the self-test runs. "Learned" says where a rule came from; every new
+                    lesson about how nodes and links fail becomes a test here.</p>
+                <div id="stp-catalog">Loading…</div>
+            </section>
+        </main>
+    </div>
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/selftest-page.js') }}"></script>
+</body>
+</html>

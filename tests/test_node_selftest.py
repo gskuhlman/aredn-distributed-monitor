@@ -107,3 +107,88 @@ def test_one_run_per_node_at_a_time(mesh):
     finally:
         st._running.discard('n1')
     assert not st.run('n1', live=False).get('error')
+
+
+def test_runs_are_stored_with_changes_since_the_last(mesh):
+    import selftest_history as sh
+    mesh.node('n2', ip='10.0.0.8')
+    first = st.run('n2', live=False)
+    assert first['run_id'] and first['previous'] is None and first['changes'] == []
+    second = st.run('n2', live=False)
+    assert second['previous']['id'] == first['run_id'] and second['changes'] == []
+    assert sh.latest('n2')['run_id'] == second['run_id']
+    assert [h['id'] for h in sh.history('n2')] == [second['run_id'], first['run_id']]
+    g = sh.grid(['n2'])
+    assert g['nodes'][0]['run']['id'] == second['run_id'] and g['nodes'][0]['worse'] == 0
+
+
+def test_diff_finds_worse_and_better():
+    import selftest_history as sh
+
+    def run(statuses):
+        return {'sections': [{'kind': 'node', 'subject': 'x', 'results': [
+            {'test': t, 'name': t, 'status': s, 'value': None} for t, s in statuses.items()]}]}
+    old = run({'a': 'pass', 'b': 'fail', 'c': 'info', 'd': 'marginal'})
+    new = run({'a': 'fail', 'b': 'pass', 'c': 'skip', 'e': 'marginal'})
+    ch = {c['test']: c for c in sh.diff(old, new)}
+    assert ch['a']['worse'] and ch['a']['before'] == 'pass'
+    assert not ch['b']['worse'] and ch['b']['after'] == 'pass'
+    assert 'c' not in ch                      # info -> skip is not graded
+    assert ch['e']['before'] is None and ch['e']['worse']
+    assert ch['d']['after'] == 'gone' and not ch['d']['worse']
+    assert sh.diff(None, new) == []
+
+
+def test_ethernet_grades():
+    ctx = _ctx({'r': {}}, eth={'r': {
+        'eth0': {'best': 1000, 'first24': {'rx_crc_errors': 0, 'carrier_changes': 1, 'rx_errors': 0},
+                 'last': {'carrier': 1, 'speed': 1000, 'duplex': 'full', 'rx_crc_errors': 0, 'carrier_changes': 1,
+                          'rx_errors': 0}},
+        'lan2': {'best': 10, 'first24': None,
+                 'last': {'carrier': 1, 'speed': 10, 'duplex': 'full', 'rx_crc_errors': 0, 'carrier_changes': 1}},
+        'lan3': {'best': None, 'first24': None, 'last': {'carrier': 0}},
+        'lan4': {'best': 1000, 'first24': {'rx_crc_errors': 10, 'carrier_changes': 1},
+                 'last': {'carrier': 1, 'speed': 1000, 'duplex': 'half', 'rx_crc_errors': 50, 'carrier_changes': 1}}}})
+    res = {r['name']: r for r in st.t_sys_ethernet(ctx, 'r')}
+    assert res['Ethernet eth0']['status'] == st.PASS
+    assert res['Ethernet lan2']['status'] == st.FAIL and '10 Mb/s' in res['Ethernet lan2']['detail']
+    assert res['Ethernet lan3']['status'] == st.INFO
+    assert res['Ethernet lan4']['status'] == st.FAIL and '40 CRC' in res['Ethernet lan4']['detail']
+    assert st.t_sys_ethernet(_ctx({'q': {}}, eth={}), 'q') is None
+
+
+def test_ack_window_stretched_by_a_far_neighbour():
+    node = {'rf_status': 'on'}
+    ctx = _ctx({'s': node}, ssh_settings={'s': {'coverage_m': 114750, 'distance_m': 160934}}, rf_longest={'s': 6169})
+    r = st.t_radio_distance(ctx, 's')
+    assert r['status'] == st.MARGINAL and 'wrong location' in r['detail']
+    ctx['ssh_settings']['s']['coverage_m'] = 6750
+    assert st.t_radio_distance(ctx, 's')['status'] == st.PASS
+    ctx['ssh_settings']['s']['coverage_m'] = 3000
+    assert 'shorter' in st.t_radio_distance(ctx, 's')['detail']
+
+
+def test_tunnel_and_services_and_plan():
+    link = {'peer': 't', 'kind': 'tunnel'}
+    ctx = _ctx({'a': {}}, tunnel={'t': [{'up': 1, 'lq': 100, 'ping_ms': 40}] * 9 + [{'up': 0}]})
+    assert st.t_link_tunnel(ctx, link)['status'] == st.FAIL  # down now
+    ctx['tunnel']['t'][-1] = {'up': 1, 'lq': 100, 'ping_ms': 40}
+    assert st.t_link_tunnel(ctx, link)['status'] == st.PASS
+    assert st.t_link_tunnel(ctx, {'peer': 't', 'kind': 'cable'}) is None
+    ctx = _ctx({'a': {}}, services={'a': [{'service_name': 'cam', 'alarm': 1, 'ok': 0, 'checks': 4, 'oks': 1},
+                                          {'service_name': 'web', 'alarm': 0, 'ok': 1, 'checks': 4, 'oks': 4}]})
+    res = {r['name']: r['status'] for r in st.t_sys_services(ctx, 'a')}
+    assert res == {'Service cam': st.FAIL, 'Service web': st.PASS}
+    ctx = _ctx({'a': {}}, plan={'a': [{'kind': 'azimuth', 'target': '43', 'matches': False, 'now': '135°'},
+                                      {'kind': 'manual', 'target': 'lower TX power', 'note': 'x'}]})
+    assert [r['status'] for r in st.t_plan_pending(ctx, 'a')] == [st.MARGINAL, st.INFO]
+
+
+def test_hop_check_reports_the_lossy_segment():
+    ctx = _ctx({'a': {}}, live_on=True, hop_loss={'hops': [
+        {'name': 'gw', 'monitor': {'loss': 0}}, {'name': 'col', 'monitor': {'loss': 30}}],
+        'verdict': {'status': 'marginal', 'segment': ['gw', 'col'], 'text': 'Loss starts at col.'}})
+    r = st.t_reach_hops(ctx, 'a')
+    assert r['status'] == st.MARGINAL and r['value'] == 'gw → col'
+    ctx['hop_loss'] = None
+    assert st.t_reach_hops(ctx, 'a')['status'] == st.PASS

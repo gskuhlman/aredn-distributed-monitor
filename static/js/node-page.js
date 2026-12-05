@@ -9,6 +9,8 @@ const NodePage = {
         document.getElementById('node-incident-report-btn')?.addEventListener('click', () => this.generateIncidentReport());
         document.getElementById('node-troubleshoot-btn')?.addEventListener('click', () => this.runTroubleshoot());
         document.getElementById('node-selftest-btn')?.addEventListener('click', () => this.runSelfTest());
+        this.loadLastSelfTest();
+        document.getElementById('node-hoploss-btn')?.addEventListener('click', () => this.runHopLoss());
         const traceSource = document.getElementById('trace-source');
         if (traceSource && !traceSource.value) traceSource.value = this.nodeName;
         document.getElementById('trace-run')?.addEventListener('click', () => {
@@ -729,12 +731,70 @@ const NodePage = {
             const data = await resp.json();
             if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
             this.selfTest = data;
+            this.selfTestStored = false;
             this.renderSelfTest();
         } catch (error) {
             box.innerHTML = `<p class="error">Self-test failed: ${this.escapeHtml(error.message)} (after ${Math.round((Date.now() - started) / 1000)} s)</p>`;
         } finally {
             if (btn) { btn.disabled = false; btn.textContent = 'Run full self-test'; }
         }
+    },
+
+    async runHopLoss() {
+        const btn = document.getElementById('node-hoploss-btn');
+        const box = document.getElementById('node-hoploss');
+        if (!box) return;
+        const e = v => this.escapeHtml(v == null ? '' : String(v));
+        if (btn) btn.disabled = true;
+        box.innerHTML = '<p class="loading">Tracing the path, then pinging every hop (10 packets) and every segment from its near end…</p>';
+        try {
+            const resp = await fetch(`/api/hop-loss/${encodeURIComponent(this.nodeName)}`, { method: 'POST' });
+            const d = await resp.json();
+            if (!resp.ok && !d.hops) throw new Error(d.error || `HTTP ${resp.status}`);
+            const v = d.verdict || { status: 'info', text: d.error || '' };
+            const pct = r => r == null ? '<span class="st-badge st-fail">no answer</span>' : `${e(r.loss ?? 0)}% · ${e(r.avg ?? '–')} ms`;
+            const rows = (d.hops || []).map(h => `<tr class="${v.segment && v.segment[1] === h.name ? 'st-row-' + e(v.status) : ''}">
+                <td>${e(h.hop)}</td><td>${h.node ? `<a href="/nodes/${encodeURIComponent(h.node)}">${e(h.name)}</a>` : e(h.name)}<div class="form-hint">${e(h.ip || '')}</div></td>
+                <td>${'monitor' in h ? pct(h.monitor) : ''}</td>
+                <td>${h.segment_tested ? `${e(h.from)} → here: ${pct(h.segment)}` : '<span class="form-hint">not an AREDN node before it</span>'}</td></tr>`).join('');
+            box.innerHTML = `<div class="st-header st-head-${e(v.status)}"><span class="st-badge st-${e(v.status)}">${e((v.status || '').toUpperCase())}</span>
+                <strong>${e(v.text)}</strong> <span class="form-hint">${e(d.duration_s ?? '')} s</span></div>
+                <table class="data-table st-table"><thead><tr><th>Hop</th><th>Node</th><th>From the monitor</th><th>Segment, pinged by the hop before</th></tr></thead><tbody>${rows}</tbody></table>`;
+        } catch (error) {
+            box.innerHTML = `<p class="error">Hop check failed: ${e(error.message)}</p>`;
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    async loadLastSelfTest() {
+        try {
+            const resp = await fetch(`/api/selftest/${encodeURIComponent(this.nodeName)}/latest`);
+            const data = await resp.json();
+            if (!resp.ok || data.none || data.error || this.selfTest) return;
+            this.selfTest = data;
+            this.selfTestStored = true;
+            this.renderSelfTest();
+        } catch (e) { /* no stored run yet */ }
+    },
+
+    renderSelfTestChanges(r, e, badge) {
+        const ch = r.changes || [];
+        if (!r.previous) return '<p class="form-hint">First stored run of this node: the next run will show what changed.</p>';
+        const when = `${e(r.previous.generated_at)}${r.previous.trigger === 'nightly' ? ' (nightly)' : ''}`;
+        if (!ch.length) return `<p class="form-hint st-changes-none">No graded result changed since the run at ${when}.</p>`;
+        const rows = ch.map(c => `<tr class="${c.worse ? 'st-worse' : 'st-better'}">
+            <td>${c.worse ? '▼ worse' : (c.after === 'gone' ? '✓ gone' : '▲ better')}</td>
+            <td>${c.before ? badge(c.before) : '<span class="form-hint">new</span>'} → ${c.after === 'gone' ? '<span class="form-hint">no longer reported</span>' : badge(c.after)}</td>
+            <td><strong>${e(c.name)}</strong>${c.subject !== r.node ? ` <span class="form-hint">${e(c.kind)} ${e(c.subject)}</span>` : ''}</td>
+            <td>${e(c.before_value ?? '')}${c.before_value != null && c.value != null ? ' → ' : ''}${e(c.value ?? '')}
+                <div class="form-hint">${e(c.detail || '')}</div></td></tr>`).join('');
+        const worse = ch.filter(c => c.worse).length;
+        return `<details class="st-section st-changes" open><summary><strong>Changed since ${when}</strong>
+            <span class="st-counts">${worse ? `<span class="st-count st-fail">${worse} worse</span>` : ''}
+            ${ch.length - worse ? `<span class="st-count st-pass">${ch.length - worse} better</span>` : ''}</span></summary>
+            <table class="data-table st-table"><thead><tr><th></th><th>Status</th><th>Test</th><th>Measured</th></tr></thead>
+            <tbody>${rows}</tbody></table></details>`;
     },
 
     renderSelfTest() {
@@ -770,10 +830,10 @@ const NodePage = {
         const headline = { pass: 'Everything passed', marginal: 'Working, with marginal results', fail: 'Problems found' }[o] || o;
         box.innerHTML = `<div class="st-header st-head-${e(o)}">
                 ${badge(o)} <strong>${e(headline)}</strong> <span class="st-counts">${counts(r.summary)}</span>
-                <span class="form-hint">${e(r.generated_at)} · ${e(r.duration_s)} s · ${e(r.tests_known)} tests in the catalog
+                <span class="form-hint">${this.selfTestStored ? 'Last run ' : ''}${e(r.generated_at)}${r.trigger === 'nightly' ? ' (nightly)' : ''} · ${e(r.duration_s)} s · ${e(r.tests_known)} tests in the catalog
                 ${r.live ? '' : ` · live probes skipped: ${e(r.live_skip || '')}`}</span>
                 <label class="header-checkbox"><input type="checkbox" id="node-selftest-all" ${showAll ? 'checked' : ''}> Show passing results</label>
-            </div>${sections}`;
+            </div>${this.renderSelfTestChanges(r, e, badge)}${sections}`;
         document.getElementById('node-selftest-all')?.addEventListener('change', ev => {
             this.selfTestShowAll = ev.target.checked;
             this.renderSelfTest();

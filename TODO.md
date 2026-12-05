@@ -6,10 +6,10 @@ legacy-tunnel nodes that can't be reached, and overnight starting-node outages.
 
 Recommended order: 2, 1, 3, 8, 7, 21.
 
-## Where we left off (2026-11-22)
+## Where we left off (2026-12-05)
 
-Last done: #122 (database download), before that #119 Diagnostics page, #120 firmware planner,
-#121 smaller ones. Deployed and pushed; 242 tests pass.
+Last done: Round 8 (#139–145: self-test history, mesh-wide grid, catalog page, more checks, lossy-hop
+locator, cable link alarm, pending radio work tracker); before that #155 full self-test + cable ping charts.
 
 Loose ends to pick up:
 - [ ] Try Admin > Download current database once while logged in as admin (gunzip, open in SQLite).
@@ -17,7 +17,9 @@ Loose ends to pick up:
       windows live now and fix the wording.
 - [ ] E-mail From address is aredn-monitor@eiedn-app1.local.mesh; change it if a real domain is wanted.
 - [ ] Set user passwords on /account (the user does this).
-- [ ] Monthly report: October 2026 is partial (data from about mid-month); November fills in daily.
+- [ ] Open the node page self-test and cable ping chart in a browser (logged in) and check them.
+- [ ] Self-test needs a login: to open it to everyone, add `^/api/selftest/[^/]+$` to auth.py OPEN_POSTS
+      (the user's call).
 
 Open items, by group: service checks #95, #96, #97, #99; features #59, #61, #90, #91, #49;
 need others or field work #47, #75, #84, #93; plus the pending radio work at the bottom.
@@ -401,6 +403,44 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       (operator's SMTP) and ntfy per user, through notify.py's pipeline per user.
       *Built: users.py, user_alerts.py, /account page, "Alerts go to" on the node page Services table.*
 
+## Round 8 ideas (2026-12-05, from the first self-test runs)
+
+- [x] 139. **Self-test history and "what changed".** Store every run; show which results changed since the
+      node's last run (e.g. link.snr pass -> fail).
+- [x] 140. **Mesh-wide self-test grid.** Nightly self-test of infrastructure nodes; a page with each node's
+      pass / marginal / fail counts; changes in the weekly report.
+- [x] 141. **Self-test catalog page.** Every test with its group, scope and where its rule was learned.
+- [x] 142. **More read-only self-test checks.** Ethernet speed / duplex / CRC growth, tunnel state, service
+      checks of the node's services, distance setting vs real link distance.
+- [x] 143. **Lossy hop locator.** Traceroute, then ping each hop from the monitor and each segment from the
+      hop node's own ping page, to find where packets are lost (monitor -> COL showed 20–40% loss).
+- [x] 144. **Cable link alarm.** Event + notification when a cabled (DtD) link loses packets or answers slowly
+      in two rounds in a row, from the 5-minute cable pings.
+- [x] 145. **Pending radio work ticks itself off.** The planned settings below as tracked items, marked done
+      when the node reports them; shown in the self-test and on the self-test page.
+
+## Done 2026-11-30 to 2026-12-05
+
+- [x] 146. **Data dictionary in every backup and download**, plus a schema.md download on Admin.
+- [x] 147. **Permanent nodes stay in view** with "+ neighbours"; hygiene: built-in antennas pass azimuth /
+      antenna, any set height counts.
+- [x] 148. **On the Air arrows** (up / sideways / down from the last two scans) on Status and the wall;
+      Status refreshes each minute; "Pop-up alerts for" setting.
+- [x] 149. **Analyst notes** (admin Markdown about the mesh, in every backup); the Account page says why a
+      password wasn't saved.
+- [x] 150. **Agency board and wall: uptime last month** under this month.
+- [x] 151. **Nightly firmware support:** sysinfo read at /a/sysinfo when /cgi-bin/sysinfo.json is 404; poll
+      not-routable RF/DtD neighbours that answered recently.
+- [x] 152. **Last ping and last SSH** per node on the node page, links table, On the Air and the wall, red when
+      stale.
+- [x] 153. **Mesh Health: one finding per node pair** with all its causes listed under it; SNR imbalance
+      names the other radio.
+- [x] 154. **Node page cable-only note** in place of empty radio link charts.
+- [x] 155. **Full self-test and cable link pings.** Node page "Run full self-test" (37 read-only tests on the
+      node, its links and neighbours, pass / marginal / fail with fixes and "learned" tags); the router end
+      pings each cabled neighbour every 5 minutes (Cable Link Ping chart); monitor traceroute works with
+      inetutils (no -n); cabled pairs no longer flagged for different channels.
+
 ## Done since Round 7 (2026-11-15)
 
 - [x] 105. **Node owners silence their own services.** Logged in with their callsign, an owner can
@@ -551,6 +591,10 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 
 ## Pending radio work (outside the app)
 
+Tracked in the app since 2026-12-05 (#145): /selftest "Pending radio work" ticks items off when the node reports
+the planned value. On the first check square-one's azimuth (45°) and both COL sq-2bldg112 / sq-2hiwt (off) were
+already done. Channel moves: use a planner rollout.
+
 Channel plan for Collins + MMC + EOC, 2026-11-06, from WiFi scans (pasted /a/scan tables of col-rkt-n,
 col-rkt-e, col-rkt-s, col-rkt-w, col-sq-2mmc, eoc-rkt-o13, eoc-pb5ac-2mmc; mmc-rkt-o13 returned
 nothing). Replaces the 2026-10-20 plan, whose COL S on 5775 sits on ch 153/157, among the busiest WiFi
@@ -585,6 +629,13 @@ COL ↔ MMC backbone 5660/40 (from 5640).
 - [ ] Re-save kf9mt-home-litebeam's location: its LQM places it at Collins (reports 16 m to rkt-s,
       really 2.29 km).
 - [ ] Set kj0dx-qth-ub's azimuth (15° dish, unset): 257°, toward w0gq-col-rkt-e.
+- [ ] Fix ka0ies-square-one's antenna height (2,357,498 m, mistyped) and find why it rebooted 4 times in
+      7 days (2026-12-05 self-test).
+- [ ] COL S (w0gq-col-rkt-s) has 8–9% 24 h ping loss to ka0ies-square-one and kf9mt-home-litebeam, and a
+      14 dB SNR imbalance on the square-one link (2026-12-05); recheck after the channel move.
+- [ ] w0gq-mmc-ac2 port lan2 runs at 10 Mb/s (2026-12-05 self-test): check the cable or what is plugged in.
+- [ ] The monitor's path to COL runs kd0cgn-prox -> kf0jcl-qth -> kf0jcl-qth-litebeam5ac -> (RF) -> w0gq-col-rkt-w,
+      and that RF hop lost 40% pinged from the litebeam itself (2026-12-05 hop locator): the 20-40% loss to COL.
 - [ ] Fix n9pno-dstar's longitude: 90.62 should be -90.62.
 - [ ] Check w0gq-mmc-rkt-o13 and w0gq-eoc-rkt-o13 (omnis hearing nothing): channel and SSID.
 - [ ] Afterwards: check RF Stats for an rkt-n ↔ rkt-s link or clients linked to the opposite

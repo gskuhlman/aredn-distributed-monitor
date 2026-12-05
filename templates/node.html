@@ -82,8 +82,10 @@
                 <div class="report-actions">
                     <button id="node-selftest-btn" class="btn btn-primary selftest-btn">Run full self-test</button>
                     <label class="header-checkbox"><input type="checkbox" id="node-selftest-neighbours" checked> Test neighbours too</label>
-                    <a href="/api/selftest-catalog" target="_blank" class="form-hint">test catalog</a>
+                    <button id="node-hoploss-btn" class="btn btn-secondary btn-small" title="Traceroute from the monitor, then ping every hop and every segment from its near end">Find where packets are lost</button>
+                    <a href="/selftest" class="form-hint">all nodes, history and test catalog</a>
                 </div>
+                <div id="node-hoploss"></div>
                 <div id="node-selftest"></div>
             </section>
 

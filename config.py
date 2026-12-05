@@ -98,6 +98,8 @@ PING_TIMEOUT = 5        # Timeout per ping in seconds
 # Cable (DtD) links: the router end pings each cabled neighbour through its
 # ping CGI every this many minutes (dtd_ping.py); 0 turns it off.
 DTD_PING_MINUTES = env_int("DTD_PING_MINUTES", 5)
+SELFTEST_NIGHTLY_ENABLED = env_bool("SELFTEST_NIGHTLY_ENABLED", True)
+SELFTEST_NIGHTLY_TIME = os.environ.get("SELFTEST_NIGHTLY_TIME", "04:40")
 
 # Iperf3 test settings
 IPERF_INTERVAL = 300    # Seconds between iperf queue processing (5 minutes)

@@ -16,7 +16,31 @@ link and each neighbour, live probes included, and never changes, restarts or sc
 **Whenever an investigation teaches us something new about how a node, link or radio fails (an analyst-notes
 finding, a new rule of thumb, a new data source), add a `@check(...)` test for it** with `learned=` naming
 where the rule came from, and a case in `tests/test_node_selftest.py`. Cable (DtD) links are pinged from the
-router end by `dtd_ping.py` (table `dtd_ping_history`, node page "Cable Link Ping" chart).
+router end by `dtd_ping.py` (table `dtd_ping_history`, node page "Cable Link Ping" chart); two bad rounds in a row
+(20%+ loss or over 20 ms) raise `cable_link_poor` / `cable_link_ok` (table `dtd_ping_state`, `GET /api/dtd-alarms`).
+
+Round 8 (TODO #139-145):
+- `selftest_history.py`: every run stored in `selftest_runs` (counts + zlib JSON, 60 days); `node_selftest.run`
+  returns `run_id`, `previous` and `changes` (graded results that changed, `diff()`); the node page shows the last
+  stored run on load (`GET /api/selftest/<node>/latest`, `/history`, `/api/selftest/runs/<id>`). Nightly job at
+  `SELFTEST_NIGHTLY_TIME` (04:40) tests every infrastructure node without neighbours (`POST /api/selftest-nightly`
+  runs it now); weekly report section `selftest` (results worse over the week).
+- `/selftest` page (`templates/selftest.html`, `static/js/selftest-page.js`; header menu "Self-test (all nodes)"):
+  grid of each node's newest run (`GET /api/selftest-grid`), cable alarms, pending radio work, test catalog.
+- `radio_plan.py`: pending radio work as `radio_plan_items` (kinds channel / azimuth / height / longitude / off /
+  manual), checked after every committed scan and ticked off when the node reports the target
+  (`radio_plan_done`); seeded once from TODO.md (`SEED`, setting `radio_plan_seeded`); `GET|POST /api/radio-plan`,
+  `PATCH|DELETE /api/radio-plan/<id>`; self-test check `plan.pending`.
+- `hop_loss.py`: lossy hop locator: traceroute from the monitor, every hop pinged from the monitor (10 packets) and
+  every segment from its near end's ping CGI (unanswered `*` hops bridged); `analyse()` names the first segment whose
+  own ping loses 10%+, else where the monitor's loss starts and persists (loss at one hop only = ICMP rate limiting).
+  `POST /api/hop-loss/<node>`, node page "Find where packets are lost", self-test `reach.hops` (runs only when the
+  monitor's pings to the node lost packets).
+- New checks: `sys.ethernet` (ssh_eth_samples: 10 Mb/s or half duplex fail, slower than its best this week, CRC
+  growth, carrier flaps), `sys.services` (service_checks), `radio.distance` (ACK window `coverage_m` vs the longest
+  good RF link: shorter = late ACKs; 3x longer and > 10 km = a neighbour's wrong location stretching LQM's window),
+  `link.tunnel` (tunnel_samples up % in 24 h).
+- `rf_stats.ping_node`: the subprocess timeout is count + wait + 3 s (it was wait + 3, so 10 pings always timed out).
 
 ## Commands
 
@@ -36,7 +60,7 @@ systemctl --user enable --now aredn-monitor
 docker compose up -d --build
 
 # Validate Python syntax
-python -m py_compile app.py scanner.py config.py database.py rf_stats.py observations.py couch_client.py voip.py voip_proto.py voip_session.py agent.py mesh_diagnostics.py gateway.py reports.py link_diagnostics.py infra_audit.py change_log.py channel_map.py notify.py unreachable.py link_watch.py fetch_offline_map.py drift.py cleanup.py collector_health.py maintenance.py channel_planner.py notes.py aim_check.py site_matrix.py airtime.py power_advisor.py route_watch.py weather.py health_score.py heatmap.py swimlanes.py path_view.py spof.py site_dashboard.py capacity.py weekly_report.py link_budget.py rollout.py change_verdict.py ghost_trackers.py wifi_survey.py babel_view.py service_check.py hygiene.py playback.py waterfall.py auth.py db_care.py distributed_status.py welcome.py align.py club_report.py routing_errors.py spectrum_view.py prom_source.py prom_watch.py link_alerts.py link_potential.py embeds.py phones.py ssh_collect.py ssh_health.py uptime.py ssh_traffic.py rollup.py audit.py incidents.py suppressions.py acks.py degradation.py storm.py noise_source.py tunnels.py tape.py call_quality.py iface_traffic.py services_catalog.py syslog_rx.py boards.py public_status.py local_time.py node_clock.py band_check.py deleted_nodes.py dtd_ping.py node_selftest.py
+python -m py_compile app.py scanner.py config.py database.py rf_stats.py observations.py couch_client.py voip.py voip_proto.py voip_session.py agent.py mesh_diagnostics.py gateway.py reports.py link_diagnostics.py infra_audit.py change_log.py channel_map.py notify.py unreachable.py link_watch.py fetch_offline_map.py drift.py cleanup.py collector_health.py maintenance.py channel_planner.py notes.py aim_check.py site_matrix.py airtime.py power_advisor.py route_watch.py weather.py health_score.py heatmap.py swimlanes.py path_view.py spof.py site_dashboard.py capacity.py weekly_report.py link_budget.py rollout.py change_verdict.py ghost_trackers.py wifi_survey.py babel_view.py service_check.py hygiene.py playback.py waterfall.py auth.py db_care.py distributed_status.py welcome.py align.py club_report.py routing_errors.py spectrum_view.py prom_source.py prom_watch.py link_alerts.py link_potential.py embeds.py phones.py ssh_collect.py ssh_health.py uptime.py ssh_traffic.py rollup.py audit.py incidents.py suppressions.py acks.py degradation.py storm.py noise_source.py tunnels.py tape.py call_quality.py iface_traffic.py services_catalog.py syslog_rx.py boards.py public_status.py local_time.py node_clock.py band_check.py deleted_nodes.py dtd_ping.py node_selftest.py selftest_history.py radio_plan.py hop_loss.py
 
 # Tests (fixture databases in temp files; never the live DB or the network)
 python -m pytest

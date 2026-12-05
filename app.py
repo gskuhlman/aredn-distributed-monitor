@@ -76,6 +76,9 @@ import incident_report
 import troubleshoot
 import dtd_ping
 import node_selftest
+import selftest_history
+import radio_plan
+import hop_loss
 import voip
 import voip_session
 import couch_client
@@ -338,7 +341,7 @@ def scheduled_scan():
         # Channel-plan rollouts, new-node welcomes and per-link alert rules, from what this scan stored.
         for task in (rollout.check, firmware_plan.check, welcome.after_scan, link_alerts.evaluate,
                      incidents.after_scan, tunnels.check, call_quality.check, noise_source.check,
-                     _sync_services_catalog):
+                     _sync_services_catalog, radio_plan.after_scan):
             try:
                 for event in task():
                     socketio.emit('new_event', event)
@@ -3167,6 +3170,87 @@ def api_selftest_catalog():
     return jsonify(node_selftest.catalog())
 
 
+@app.route('/selftest')
+def selftest_page():
+    """Mesh-wide self-test grid, pending radio work and the test catalog."""
+    return render_template('selftest.html')
+
+
+@app.route('/api/selftest/<name>/latest')
+def api_selftest_latest(name):
+    res = selftest_history.latest(name.lower())
+    return jsonify(res or {'node': name.lower(), 'none': True})
+
+
+@app.route('/api/selftest/<name>/history')
+def api_selftest_history(name):
+    return jsonify(selftest_history.history(name.lower(), request.args.get('limit', 30, type=int)))
+
+
+@app.route('/api/selftest/runs/<int:run_id>')
+def api_selftest_run(run_id):
+    run = selftest_history.get(run_id)
+    if not run:
+        return jsonify({'error': 'not found'}), 404
+    return jsonify(run)
+
+
+@app.route('/api/selftest-grid')
+def api_selftest_grid():
+    return jsonify(selftest_history.grid())
+
+
+@app.route('/api/hop-loss/<name>', methods=['POST'])
+def api_hop_loss(name):
+    """Where along the path from the monitor are packets lost (hop_loss.py)."""
+    res = hop_loss.locate(name.lower())
+    if res.get('error') and not res.get('hops'):
+        return jsonify(res), 503 if 'hops' not in res and 'ip' not in res else 502
+    return jsonify(res)
+
+
+@app.route('/api/dtd-alarms')
+def api_dtd_alarms():
+    return jsonify(dtd_ping.alarms())
+
+
+@app.route('/api/radio-plan')
+def api_radio_plan():
+    """Pending radio work items (radio_plan.py), checked against the nodes now."""
+    radio_plan.seed()
+    radio_plan.check()
+    return jsonify({'items': radio_plan.items(), 'kinds': radio_plan.KINDS})
+
+
+@app.route('/api/radio-plan', methods=['POST'])
+def api_radio_plan_add():
+    body = request.get_json(silent=True) or {}
+    try:
+        item_id = radio_plan.add(body.get('node'), body.get('kind'), body.get('target'), body.get('note'))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    return jsonify({'id': item_id})
+
+
+@app.route('/api/radio-plan/<int:item_id>', methods=['PATCH', 'DELETE'])
+def api_radio_plan_item(item_id):
+    if request.method == 'DELETE':
+        return jsonify({'deleted': radio_plan.delete(item_id)})
+    body = request.get_json(silent=True) or {}
+    try:
+        n = radio_plan.set_status(item_id, body.get('status'), by=str(auth.current_user() or 'user'))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    return jsonify({'updated': n})
+
+
+@app.route('/api/selftest-nightly', methods=['POST'])
+def api_selftest_nightly():
+    """Run the nightly infrastructure self-test now, in the background."""
+    eventlet.spawn_n(selftest_history.nightly)
+    return jsonify({'started': True})
+
+
 @app.route('/api/troubleshoot/<name>', methods=['POST'])
 def api_troubleshoot(name):
     """Actively troubleshoot a node: enumerate problems and run live probes."""
@@ -4141,7 +4225,7 @@ def cleanup_history_task():
     rf_stats.cleanup_old_history()
     capacity.cleanup()
     phones.cleanup()
-    for task in (audit.cleanup, acks.cleanup, syslog_rx.cleanup, dtd_ping.cleanup):
+    for task in (audit.cleanup, acks.cleanup, syslog_rx.cleanup, dtd_ping.cleanup, selftest_history.cleanup):
         try:
             task()
         except Exception as exc:
@@ -4218,6 +4302,7 @@ def start_scheduler():
     power_steps.install(scheduler)
     # Every DTD_PING_MINUTES: routers ping their cabled neighbours (dtd_ping.py).
     dtd_ping.install(scheduler)
+    selftest_history.install(scheduler)
     # Hourly: a user (no password) for every new node callsign (users.py).
     scheduler.add_job(_sync_users, 'cron', minute=11, id='users_sync', replace_existing=True)
     service_check.install(scheduler, run_service_check_task)

@@ -321,7 +321,80 @@ def gather(name, neighbours=True, live=True, now=None):
         ctx['noise'][n] = max(vals) if vals else None
     ctx['rf_good'] = {n: sum(1 for l in database.get_node_links(n)
                              if l['link_type'].upper() == 'RF' and l.get('status') == 'good') for n in subjects}
+    _gather_extra(ctx, subjects, now)
     return ctx
+
+
+def _gather_extra(ctx, subjects, now):
+    """Round 8 data (TODO #142, #143, #145): Ethernet ports, tunnels, service
+    checks, radio distance settings, pending radio work and the lossy-hop locator."""
+    since24 = (now - timedelta(hours=24)).strftime(TS_FMT)
+    since7d = (now - timedelta(days=7)).strftime(TS_FMT)
+    ctx['eth'], ctx['tunnel'], ctx['services'], ctx['ssh_settings'], ctx['plan'] = {}, {}, {}, {}, {}
+    ctx['rf_longest'] = {}
+    with database.get_connection() as conn:
+        for n in subjects:
+            try:
+                ports = {}
+                for r in conn.execute('''SELECT iface, timestamp, speed, duplex, carrier, carrier_changes, rx_errors,
+                                              rx_crc_errors, tx_errors FROM ssh_eth_samples
+                                       WHERE node_name = ? AND timestamp >= ? ORDER BY timestamp''', (n, since7d)):
+                    p = ports.setdefault(r['iface'], {'first24': None, 'last': None, 'best': None})
+                    if r['timestamp'] >= since24 and p['first24'] is None:
+                        p['first24'] = dict(r)
+                    p['last'] = dict(r)
+                    if r['speed'] and r['speed'] > 0:
+                        p['best'] = max(p['best'] or 0, r['speed'])
+                if ports:
+                    ctx['eth'][n] = ports
+            except Exception:
+                pass
+            try:
+                row = conn.execute('SELECT * FROM ssh_settings WHERE node_name = ?', (n,)).fetchone()
+                if row:
+                    ctx['ssh_settings'][n] = dict(row)
+            except Exception:
+                pass
+            try:
+                ctx['services'][n] = [dict(r) for r in conn.execute(
+                    'SELECT service_name, kind, ok, alarm, fail_count, since, last_check, last_error, checks, oks '
+                    'FROM service_checks WHERE node_name = ? ORDER BY service_name', (n,))]
+            except Exception:
+                ctx['services'][n] = []
+            dists = [l.get('distance') for l in database.get_node_links(n)
+                     if l['source_node'] == n and l['link_type'].upper() == 'RF' and l.get('status') == 'good'
+                     and l.get('distance')]
+            ctx['rf_longest'][n] = max(dists) if dists else None
+        name = ctx['name']
+        for l in ctx['links']:
+            if l['kind'] != 'tunnel':
+                continue
+            try:
+                rows = [dict(r) for r in conn.execute(
+                    '''SELECT timestamp, up, lq, rtt_ms, ping_ms, link_type FROM tunnel_samples
+                       WHERE timestamp >= ? AND ((source_node = ? AND target_node = ?) OR (source_node = ? AND target_node = ?))
+                       ORDER BY timestamp''', (since24, name, l['peer'], l['peer'], name))]
+                ctx['tunnel'][l['peer']] = rows
+            except Exception:
+                ctx['tunnel'][l['peer']] = []
+    try:
+        import radio_plan
+        for n in subjects:
+            ctx['plan'][n] = radio_plan.items('open', n)
+    except Exception as exc:
+        logger.warning('self-test radio plan: %s', exc)
+    # Lossy hop locator: only when the monitor's own pings to the node lost packets.
+    ctx['hop_loss'] = None
+    if ctx['live_on']:
+        ping = (ctx['live'].get(name) or {}).get('ping')
+        trace = (ctx['live'].get(name) or {}).get('trace')
+        lost = ping is None or (ping.get('loss') or 0) > 0
+        if lost and trace and trace.get('hops'):
+            try:
+                import hop_loss
+                ctx['hop_loss'] = hop_loss.locate(name, hops=trace['hops'])
+            except Exception as exc:
+                logger.warning('self-test hop loss: %s', exc)
 
 
 def _sysinfo(ctx, n):
@@ -428,6 +501,27 @@ def t_reach_trace(ctx, n):
 
 
 # --------------------------------------------------------- node: system ----
+
+@check('reach.hops', 'Where packets are lost (hop by hop)', 'mesh', 'Reachability',
+       learned='2026-12-05: monitor -> COL pings lost 20-40%; per-hop and per-segment pings place the loss')
+def t_reach_hops(ctx, n):
+    hl = ctx.get('hop_loss')
+    if not ctx['live_on']:
+        return _live_skip(ctx)
+    if hl is None:
+        return _res(PASS, None, 'The monitor\'s pings to the node lost nothing, so no hop needs checking.')
+    if hl.get('error'):
+        return _res(SKIP, None, hl['error'])
+    v = hl['verdict']
+    path = ' → '.join(
+        f"{h['name']}" + (f" ({(h['monitor'] or {}).get('loss', 100):.0f}%)" if 'monitor' in h else '')
+        for h in hl['hops'])
+    status = {'fail': FAIL, 'marginal': MARGINAL, 'pass': PASS}.get(v['status'], INFO)
+    return _res(status, ' → '.join(v['segment']) if v.get('segment') else None,
+                f"{v['text']} Loss from the monitor per hop: {path}.",
+                'Run the link diagnosis on that segment; for a cable segment check the cable and switch.'
+                if v.get('segment') else None)
+
 
 @check('sys.uptime', 'Uptime', 'node', 'System')
 def t_sys_uptime(ctx, n):
@@ -803,6 +897,123 @@ def t_radio_ssh(ctx, n):
     return out or None
 
 
+@check('sys.ethernet', 'Ethernet ports: speed, duplex, errors (SSH)', 'node', 'System',
+       learned='2026-12-05: w0gq-mmc-ac2 lan2 negotiated 10 Mb/s; a 10/100 link or CRC errors mean a bad cable or pair')
+def t_sys_ethernet(ctx, n):
+    ports = (ctx.get('eth') or {}).get(n)
+    if not ports:
+        return None
+    out = []
+    for iface, p in sorted(ports.items()):
+        last, first, best = p['last'], p['first24'], p['best']
+        name = f'Ethernet {iface}'
+        if not last.get('carrier'):
+            out.append(_res(INFO, 'no link', 'Nothing plugged in (or the far end is off).', name=name))
+            continue
+        speed, duplex = last.get('speed'), (last.get('duplex') or '').lower()
+        grow = lambda k: (last.get(k) or 0) - ((first or last).get(k) or 0)
+        crc, flaps, rx = grow('rx_crc_errors'), grow('carrier_changes'), grow('rx_errors')
+        value = f'{speed} Mb/s {duplex}'.strip() if speed and speed > 0 else duplex or 'up'
+        problems, status = [], PASS
+        if duplex == 'half':
+            problems.append('half duplex (duplex mismatch: late collisions and loss)')
+            status = FAIL
+        if speed and 0 < speed <= 10:
+            problems.append('10 Mb/s: a damaged cable or pair, a bad port, or a 10 Mb/s-only device')
+            status = FAIL
+        elif speed and best and speed < best:
+            problems.append(f'running {speed} Mb/s but did {best} Mb/s this week (renegotiated down)')
+            status = min(status, MARGINAL, key=lambda s: RANK[s])
+        elif speed == 100 and iface.startswith('eth'):
+            problems.append('100 Mb/s on the PoE / uplink port: two pairs of the cable may be broken')
+            status = min(status, MARGINAL, key=lambda s: RANK[s])
+        if crc > 0:
+            problems.append(f'{crc} CRC errors in 24 h')
+            status = min(status, FAIL if crc > 100 else MARGINAL, key=lambda s: RANK[s])
+        elif rx > 100:
+            problems.append(f'{rx} receive errors in 24 h')
+            status = min(status, MARGINAL, key=lambda s: RANK[s])
+        if flaps >= 3:
+            problems.append(f'link went down {flaps // 2 or flaps} times in 24 h')
+            status = min(status, FAIL if flaps >= 10 else MARGINAL, key=lambda s: RANK[s])
+        text = '; '.join(problems)
+        out.append(_res(status, value, text[:1].upper() + text[1:] + '.' if problems
+                        else 'Full speed, full duplex, no errors in 24 h.',
+                        'Reseat or replace the cable and connectors (outdoor runs: water in the RJ45), try another '
+                        'switch port, check the PoE injector.' if problems else None,
+                        expect='1000 Mb/s full, 0 CRC errors', name=name))
+    return out
+
+
+@check('sys.services', 'Advertised services answer', 'node', 'System')
+def t_sys_services(ctx, n):
+    rows = (ctx.get('services') or {}).get(n)
+    if not rows:
+        return None
+    out = []
+    for r in rows:
+        name = f"Service {r['service_name']}"
+        pct = f"{100 * r['oks'] / r['checks']:.0f}% of {r['checks']} checks" if r.get('checks') else None
+        if r.get('alarm'):
+            out.append(_res(FAIL, pct, f"Down since {r.get('since') or '?'}: {r.get('last_error') or 'no answer'}.",
+                            'Check the device behind the service, or remove the advertisement if it is gone.', name=name))
+        elif r.get('ok') == 0:
+            out.append(_res(MARGINAL, pct, f"Last check failed: {r.get('last_error') or 'no answer'}.", name=name))
+        elif r.get('ok'):
+            out.append(_res(PASS, pct, f"Answered at {r.get('last_check')}.", name=name))
+    return out or None
+
+
+@check('radio.distance', 'Distance setting and ACK window vs real link distance', 'node', 'Radio',
+       learned='2026-12-05: LQM stretches the ACK window to the farthest neighbour it believes in; a neighbour '
+               'with a wrong location (sign of the longitude) can push it to 100+ km')
+def t_radio_distance(ctx, n):
+    st = (ctx.get('ssh_settings') or {}).get(n)
+    longest = (ctx.get('rf_longest') or {}).get(n)
+    if not st or not _radio_on(ctx, n):
+        return None
+    cov, dist = st.get('coverage_m'), st.get('distance_m')
+    if not longest:
+        return _res(INFO, f'{(cov or 0) / 1000:.1f} km', 'No current RF link with a distance to compare.',
+                    name='ACK window')
+    value = f'ACK window {(cov or 0) / 1000:.1f} km, longest link {longest / 1000:.1f} km'
+    if cov and cov < longest * 0.9:
+        return _res(MARGINAL, value, 'The ACK window is shorter than the longest RF link: its ACKs arrive late and '
+                    'frames are resent.', 'Raise the distance setting (or let LQM manage it) above the longest link.',
+                    expect='window >= longest link', name='ACK window')
+    if cov and cov > 3 * longest and cov > 10000:
+        return _res(MARGINAL, value, 'The ACK window is far longer than any real link: each frame waits longer '
+                    'than it needs to (less throughput). LQM sizes it from the neighbours\' reported distances, so a '
+                    'neighbour with a wrong location usually causes this.',
+                    'Find the neighbour with an implausible LQM distance (Antenna Aim / location checks) and fix its '
+                    'location; or set a maximum distance on this radio.', expect='about the longest link + 10%',
+                    name='ACK window')
+    detail = 'Matches the real links.'
+    if dist and dist > 10 * longest and dist > 50000:
+        detail += f' Maximum distance setting {dist / 1000:.0f} km (LQM keeps the window smaller).'
+    return _res(PASS, value, detail, name='ACK window')
+
+
+@check('plan.pending', 'Pending radio work for this node', 'node', 'System',
+       learned='TODO.md "Pending radio work" (2026-11-06 channel plan and later findings)')
+def t_plan_pending(ctx, n):
+    items = (ctx.get('plan') or {}).get(n)
+    if not items:
+        return None
+    out = []
+    for it in items:
+        name = f"Planned: {it['kind']} {it.get('target') or ''}".strip()
+        if it['kind'] == 'manual':
+            out.append(_res(INFO, None, it.get('note') or '', 'Tick it off on the self-test page once done.', name=name))
+        elif it.get('matches'):
+            out.append(_res(PASS, it.get('now'), 'Done: the node now reports the planned value (ticked off after the '
+                            'next scan).', name=name))
+        else:
+            out.append(_res(MARGINAL, it.get('now'), it.get('note') or '', f"Set {it['kind']} to {it.get('target')}.",
+                            expect=it.get('target'), name=name))
+    return out
+
+
 # ------------------------------------------------------------------ links ---
 
 def _link_live(ctx, l, what):
@@ -981,6 +1192,26 @@ def t_link_flaps(ctx, l):
                 f'under {md.FLAP_WARNING}')
 
 
+@check('link.tunnel', 'Tunnel up and answering (24 h)', 'link', 'Link')
+def t_link_tunnel(ctx, l):
+    if l['kind'] != 'tunnel':
+        return None
+    rows = (ctx.get('tunnel') or {}).get(l['peer']) or []
+    if not rows:
+        return _res(SKIP, None, 'No tunnel samples in 24 h.')
+    up = sum(1 for r in rows if r.get('up')) / len(rows) * 100
+    last = rows[-1]
+    rtt = last.get('ping_ms') or last.get('rtt_ms')
+    value = f'up {up:.0f}% of {len(rows)} samples' + (f', {rtt:.0f} ms' if rtt else '')
+    status = PASS if up >= 95 else MARGINAL if up >= 80 else FAIL
+    if not last.get('up'):
+        status = FAIL
+    return _res(status, value, 'Down now.' if not last.get('up') else
+                f"{last.get('link_type') or 'tunnel'} up now, LQ {last.get('lq')}.",
+                'Check the internet connection at both ends and the tunnel settings (keys, server address).'
+                if status != PASS else None, expect='up 95%+')
+
+
 @check('link.ssh', 'Retries, reconnects and chains (SSH)', 'link', 'Radio link',
        learned='COL→MMC Dec 1: 4-5 retries per frame with good SNR = interference at the receiver')
 def t_link_ssh(ctx, l):
@@ -1113,16 +1344,26 @@ def _run_tests(ctx, scope, subject_key, subject_obj):
 _running = set()
 
 
-def run(name, neighbours=True, live=True):
-    """One run per node at a time, so repeated clicks can't stack probes on it."""
+def run(name, neighbours=True, live=True, trigger='manual', store=True):
+    """One run per node at a time, so repeated clicks can't stack probes on it.
+    Each finished run is stored (selftest_history) with its changes since the
+    node's previous run."""
     name = (name or '').lower()
     if name in _running:
         return {'node': name, 'error': 'A self-test of this node is already running', 'busy': True}
     _running.add(name)
     try:
-        return _run(name, neighbours, live)
+        result = _run(name, neighbours, live)
     finally:
         _running.discard(name)
+    if store and not result.get('error'):
+        try:
+            import selftest_history
+            selftest_history.record(result, trigger, neighbours)
+        except Exception:
+            logger.exception('storing the self-test of %s failed', name)
+    result['trigger'] = trigger
+    return result
 
 
 def _run(name, neighbours, live):

@@ -160,6 +160,20 @@ TABLES = {
         'source_node': 'the node that sent the pings (the end with more cable links)',
         'target_node': 'the cabled neighbour', 'ping_avg': 'ms (healthy cable: about 1 ms)',
         'ping_loss': '% (100 when the CGI gave no result)', 'jitter': 'ms'}),
+    'dtd_ping_state': ('Alarms', 'Cable link alarm state per pinged pair (dtd_ping.py): bad / good rounds in a '
+                       'row; active = cable_link_poor raised.', {
+        'source_node': 'the pinging (router) end', 'target_node': 'the cabled neighbour',
+        'detail': 'the last problem seen (loss %, slow average)'}),
+    'selftest_runs': ('History', 'Every self-test run (node page button or the nightly infrastructure run), kept '
+                      '60 days.', {
+        'trigger': 'manual or nightly', 'overall': 'worst graded status: pass / marginal / fail',
+        'n_pass': 'results by status (also n_marginal, n_fail, n_info, n_skip)',
+        'result': 'the whole result as zlib-compressed JSON (sections -> results with status, value, detail, fix)'}),
+    'radio_plan_items': ('Records', 'Pending radio work (radio_plan.py): planned changes on nodes, ticked off '
+                         'when the node reports the planned value.', {
+        'kind': 'channel / azimuth / height / longitude / off / manual',
+        'target': 'channel "MHz/width", azimuth degrees, height "plausible" or metres, longitude west/east',
+        'status': 'open / done / dropped', 'done_by': 'scan (ticked off automatically) or the user'}),
     'link_history': ('History', 'One sample per link direction per scan (about every 5 minutes), kept about '
                      '30 days. The richest RF history.', {
         'quality': 'LQM quality %', 'lq': 'routing link quality %', 'snr': 'dB (source hears target)',

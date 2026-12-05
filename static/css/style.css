@@ -3202,3 +3202,10 @@ tr.site-down td { opacity: 0.65; }
 .st-allgood { color: #1e8e3e; margin: 0.3rem 0; }
 .np-cable-card { height: 260px; }
 #np-cable-ping h3 { margin-top: 1rem; }
+
+/* Self-test history, grid, hop loss (Round 8) */
+.st-changes tr.st-worse td:first-child { color: #d93025; font-weight: 600; }
+.st-changes tr.st-better td:first-child { color: #1e8e3e; font-weight: 600; }
+.st-fail-list { margin: 4px 0 0 16px; padding: 0; font-size: 0.9em; }
+.selftest-page .admin-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#node-hoploss:not(:empty) { margin: 8px 0 12px; }

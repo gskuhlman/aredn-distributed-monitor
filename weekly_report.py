@@ -341,6 +341,7 @@ def build(end=None, days=7):
     _section(out, 'services', lambda: _services(start, end))
     _section(out, 'hygiene', lambda: _hygiene(start))
     _section(out, 'infrastructure', _infrastructure)
+    _section(out, 'selftest', lambda: __import__('selftest_history').week_changes(start, end))
     _section(out, 'changes', lambda: _changes(start, end))
     _section(out, 'change_verdicts', lambda: _verdicts(start, end))
     _section(out, 'capacity', _capacity)
@@ -454,6 +455,10 @@ def render_text(r, short=False):
                      f"{len(inf.get('links', []))} of {inf.get('links_total', 0)} infrastructure RF link(s) not OK.")
         block('Infrastructure findings', inf.get('findings'), lambda f: f"{f['severity']}: {f['title']}", lim)
         block('Infrastructure links', inf.get('links'), lambda l: f"{l['a']} ↔ {l['b']}: {l['verdict']}", lim)
+    block('Self-test results that got worse', r.get('selftest'),
+          lambda t: f"{t['node']}: {t['worse_count']} worse ("
+                    + '; '.join(f"{c['name']}{' on ' + c['subject'] if c['subject'] != t['node'] else ''}: "
+                                f"{c['before'] or 'new'} -> {c['after']}" for c in t['worse'][:3]) + ')', lim)
     block('Changes', r.get('changes'), lambda c: f"{c['timestamp'][5:16]} {c['node_name']}: {c['category']} – {c['description'] or ''}", lim)
     block('Before/after verdicts', r.get('change_verdicts'), lambda v: f"{v['verdict']}: {v['text']}", lim)
     cap = r.get('capacity') or {}

@@ -50,11 +50,12 @@ EVENT_CATEGORIES = {
              'radio_chain_alarm', 'radio_chain_cleared',
              'radio_retries_high', 'radio_retries_cleared', 'radio_reconnects', 'radio_reconnects_cleared',
              'link_degrading', 'link_degrading_cleared', 'tunnel_degraded', 'tunnel_restored',
-             'rf_path_lost', 'rf_path_restored'),
+             'rf_path_lost', 'rf_path_restored', 'cable_link_poor', 'cable_link_ok'),
     'freq': ('frequency_change', 'noise_source'),
     'system': ('gateway_lost', 'gateway_restored', 'scan_incomplete', 'scan_complete_again',
                'maintenance_scheduled', 'maintenance_started', 'maintenance_ended',
-               'incident_opened', 'incident_resolved', 'storm_warning', 'storm_warning_cleared'),
+               'incident_opened', 'incident_resolved', 'storm_warning', 'storm_warning_cleared',
+               'radio_plan_done'),
 }
 
 # Link state-log states that mean the link was impaired.

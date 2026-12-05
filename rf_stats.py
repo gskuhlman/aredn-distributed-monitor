@@ -79,7 +79,8 @@ def ping_node(ip_address, count=5, timeout=5):
             # Linux/macOS ping: -c count, -W timeout (in seconds)
             cmd = ['ping', '-c', str(count), '-W', str(timeout), ip_address]
 
-        subprocess_timeout = timeout + 3  # Allow a bit of extra time beyond ping timeout
+        # One packet a second, plus the wait for the last reply and some slack.
+        subprocess_timeout = count + timeout + 3
 
         # Use eventlet.tpool to run subprocess in a real thread (non-blocking for eventlet)
         if USE_TPOOL:
