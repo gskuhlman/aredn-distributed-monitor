@@ -3158,7 +3158,7 @@ def api_selftest(name):
     pass / marginal / fail with a fix."""
     result = node_selftest.run(name.lower(), neighbours=request.args.get('neighbours', '1') != '0')
     if result.get('error'):
-        return jsonify(result), 404
+        return jsonify(result), 429 if result.get('busy') else 404
     return jsonify(result)
 
 

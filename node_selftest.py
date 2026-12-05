@@ -1110,9 +1110,23 @@ def _run_tests(ctx, scope, subject_key, subject_obj):
     return out
 
 
+_running = set()
+
+
 def run(name, neighbours=True, live=True):
-    started = time.monotonic()
+    """One run per node at a time, so repeated clicks can't stack probes on it."""
     name = (name or '').lower()
+    if name in _running:
+        return {'node': name, 'error': 'A self-test of this node is already running', 'busy': True}
+    _running.add(name)
+    try:
+        return _run(name, neighbours, live)
+    finally:
+        _running.discard(name)
+
+
+def _run(name, neighbours, live):
+    started = time.monotonic()
     ctx = gather(name, neighbours=neighbours, live=live)
     if ctx is None:
         return {'node': name, 'error': 'Node not found'}

@@ -97,3 +97,13 @@ def test_catalog_lists_every_test_with_a_scope():
     assert len(cat) >= 30
     assert all(t['scope'] in ('node', 'link', 'mesh') and t['group'] for t in cat)
     assert len({t['id'] for t in cat}) == len(cat)
+
+
+def test_one_run_per_node_at_a_time(mesh):
+    mesh.node('n1', ip='10.0.0.9')
+    st._running.add('n1')
+    try:
+        assert st.run('n1', live=False)['busy']
+    finally:
+        st._running.discard('n1')
+    assert not st.run('n1', live=False).get('error')
