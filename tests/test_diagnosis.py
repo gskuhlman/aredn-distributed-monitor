@@ -46,3 +46,11 @@ def test_channel_mismatch_and_mac_conflict(mesh):
     assert 'mac_conflict' in kinds[('a1-z', 'a1-x')]
     # Reported, not excluded: a person has to look.
     assert not ghost_trackers.excluded_pairs()
+
+
+def test_cabled_sectors_on_different_channels_are_not_a_mismatch(mesh):
+    mesh.node('w0aa-col-rkt-n', lat=42.0, lon=-91.6, rf_frequency='5840', rf_chanbw=10, rf_status='on')
+    mesh.node('w0aa-col-rkt-e', lat=42.0, lon=-91.6, rf_frequency='5880', rf_chanbw=10, rf_status='on')
+    mesh.link('w0aa-col-rkt-n', 'w0aa-col-rkt-e', 'DtD', quality=100, snr=None)
+    d = link_diagnostics.diagnose_pair('w0aa-col-rkt-n', 'w0aa-col-rkt-e')
+    assert not any('different frequencies' in f['title'] for f in d['findings'])

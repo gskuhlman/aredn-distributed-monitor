@@ -339,6 +339,22 @@ def _parse_traceroute(output):
     return hops
 
 
+_INETUTILS = None
+
+
+def _inetutils_traceroute():
+    """GNU inetutils traceroute (Ubuntu's default) has no -n and prints
+    numeric addresses unless --resolve-hostnames; the Linux/BSD one needs -n."""
+    global _INETUTILS
+    if _INETUTILS is None:
+        try:
+            out = subprocess.run(['traceroute', '--version'], capture_output=True, text=True, timeout=5)
+            _INETUTILS = 'inetutils' in (out.stdout + out.stderr).lower()
+        except Exception:
+            _INETUTILS = False
+    return _INETUTILS
+
+
 def traceroute_local(target, max_hops=30, timeout=2):
     """Run a traceroute FROM the scanner (this host) to a target IP/hostname.
 
@@ -353,7 +369,8 @@ def traceroute_local(target, max_hops=30, timeout=2):
         if system == 'windows':
             cmd = ['tracert', '-d', '-h', str(max_hops), '-w', str(timeout * 1000), target]
         else:
-            cmd = ['traceroute', '-n', '-m', str(max_hops), '-w', str(timeout), '-q', '1', target]
+            cmd = ['traceroute'] + ([] if _inetutils_traceroute() else ['-n']) + [
+                '-m', str(max_hops), '-w', str(timeout), '-q', '1', target]
         subprocess_timeout = max_hops * timeout + 15
         if USE_TPOOL:
             result = eventlet.tpool.execute(_run_subprocess, cmd, subprocess_timeout)

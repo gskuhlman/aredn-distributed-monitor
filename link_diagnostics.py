@@ -797,7 +797,10 @@ def _check_flaps(ctx, f):
 
 def _check_config(ctx, f):
     a, b = (ctx['nodes'][x] for x in ctx['pair'])
-    if a.get('rf_frequency') and b.get('rf_frequency') and a['rf_frequency'] != b['rf_frequency']:
+    # A cabled pair (DtD) does not need a shared channel: sectors on one
+    # mast's switch each serve their own channel by design.
+    if (not ctx.get('wired') and a.get('rf_frequency') and b.get('rf_frequency')
+            and a['rf_frequency'] != b['rf_frequency']):
         _add(f, 'critical', 'config', 'The two radios are on different frequencies',
              f"{a['name']} {a['rf_frequency']} MHz (ch {a.get('rf_channel')}) vs "
              f"{b['name']} {b['rf_frequency']} MHz (ch {b.get('rf_channel')}).", [],
