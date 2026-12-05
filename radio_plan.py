@@ -115,8 +115,8 @@ def evaluate(item, node):
             return False, 'height not set'
         if target and target != 'plausible':
             want = _num(target)
-            return want is not None and abs(h - want) <= 2, f'{h:g} m'
-        return 1 <= h <= MAX_HEIGHT_M, f'{h:g} m'
+            return want is not None and abs(h - want) <= 2, f'{h:,.0f} m'
+        return 1 <= h <= MAX_HEIGHT_M, f'{h:,.0f} m'
     if kind == 'longitude':
         lon = _num(node.get('lon'))
         if lon is None:
