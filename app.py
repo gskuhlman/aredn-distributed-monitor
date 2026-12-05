@@ -74,6 +74,8 @@ import finding_times
 import deleted_nodes
 import incident_report
 import troubleshoot
+import dtd_ping
+import node_selftest
 import voip
 import voip_session
 import couch_client
@@ -662,6 +664,7 @@ def api_get_node_full(name):
         'connectivity_log': database.get_node_observed_events(node_name, limit=event_limit),
         'quality_history': database.get_node_history(node_name, hours=hours),
         'ping_history': database.get_node_ping_history(node_name, hours=hours),
+        'cable_ping_history': _cable_ping(node_name, hours),
         'link_health': link_health.analyze_node_links(node_name, hours=hours),
         'node_health': database.get_node_health_history(node_name, hours=hours),
         'incident_samples': database.get_incident_samples(node_name, hours=hours),
@@ -677,6 +680,14 @@ def api_get_node_full(name):
         'peer_contact': _peer_contacts(names - {node_name}),
         'operator': _node_operator(node_name),
     })
+
+
+def _cable_ping(node_name, hours):
+    try:
+        return dtd_ping.history(node_name, hours=hours)
+    except Exception as exc:  # never break the node page over this
+        app.logger.warning('cable ping history for %s failed: %s', node_name, exc)
+        return {}
 
 
 def _node_contact(node_name, last_seen):
@@ -3140,6 +3151,22 @@ def api_report_incident(name):
     return jsonify(report)
 
 
+@app.route('/api/selftest/<name>', methods=['POST'])
+def api_selftest(name):
+    """Full self-test of a node and its links and neighbours (node_selftest.py):
+    every non-disruptive live probe plus every stored-data check, each graded
+    pass / marginal / fail with a fix."""
+    result = node_selftest.run(name.lower(), neighbours=request.args.get('neighbours', '1') != '0')
+    if result.get('error'):
+        return jsonify(result), 404
+    return jsonify(result)
+
+
+@app.route('/api/selftest-catalog')
+def api_selftest_catalog():
+    return jsonify(node_selftest.catalog())
+
+
 @app.route('/api/troubleshoot/<name>', methods=['POST'])
 def api_troubleshoot(name):
     """Actively troubleshoot a node: enumerate problems and run live probes."""
@@ -4114,7 +4141,7 @@ def cleanup_history_task():
     rf_stats.cleanup_old_history()
     capacity.cleanup()
     phones.cleanup()
-    for task in (audit.cleanup, acks.cleanup, syslog_rx.cleanup):
+    for task in (audit.cleanup, acks.cleanup, syslog_rx.cleanup, dtd_ping.cleanup):
         try:
             task()
         except Exception as exc:
@@ -4189,6 +4216,8 @@ def start_scheduler():
     change_verdict.install(scheduler)
     # Hourly: one-way signal steps = likely TX power changes (Changes tab).
     power_steps.install(scheduler)
+    # Every DTD_PING_MINUTES: routers ping their cabled neighbours (dtd_ping.py).
+    dtd_ping.install(scheduler)
     # Hourly: a user (no password) for every new node callsign (users.py).
     scheduler.add_job(_sync_users, 'cron', minute=11, id='users_sync', replace_existing=True)
     service_check.install(scheduler, run_service_check_task)

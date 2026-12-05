@@ -8,6 +8,16 @@ AREDN Network Monitor is currently a Flask web application for monitoring AREDN 
 
 The repository is being transitioned toward a distributed, offline-capable monitor. Do not rewrite the front end before mapping the existing code and identifying the smallest backend/data-layer change needed. The first distributed seam is already present: optional append-only CouchDB observation writes alongside the existing SQLite updates.
 
+## Full self-test: add a test for every lesson
+
+`node_selftest.py` is the node page's "Run full self-test" button (`POST /api/selftest/<node>`, catalog at
+`/api/selftest-catalog`). It grades every check pass / marginal / fail (plus info / skip) for the node, each
+link and each neighbour, live probes included, and never changes, restarts or scans anything.
+**Whenever an investigation teaches us something new about how a node, link or radio fails (an analyst-notes
+finding, a new rule of thumb, a new data source), add a `@check(...)` test for it** with `learned=` naming
+where the rule came from, and a case in `tests/test_node_selftest.py`. Cable (DtD) links are pinged from the
+router end by `dtd_ping.py` (table `dtd_ping_history`, node page "Cable Link Ping" chart).
+
 ## Commands
 
 ```bash
@@ -26,7 +36,7 @@ systemctl --user enable --now aredn-monitor
 docker compose up -d --build
 
 # Validate Python syntax
-python -m py_compile app.py scanner.py config.py database.py rf_stats.py observations.py couch_client.py voip.py voip_proto.py voip_session.py agent.py mesh_diagnostics.py gateway.py reports.py link_diagnostics.py infra_audit.py change_log.py channel_map.py notify.py unreachable.py link_watch.py fetch_offline_map.py drift.py cleanup.py collector_health.py maintenance.py channel_planner.py notes.py aim_check.py site_matrix.py airtime.py power_advisor.py route_watch.py weather.py health_score.py heatmap.py swimlanes.py path_view.py spof.py site_dashboard.py capacity.py weekly_report.py link_budget.py rollout.py change_verdict.py ghost_trackers.py wifi_survey.py babel_view.py service_check.py hygiene.py playback.py waterfall.py auth.py db_care.py distributed_status.py welcome.py align.py club_report.py routing_errors.py spectrum_view.py prom_source.py prom_watch.py link_alerts.py link_potential.py embeds.py phones.py ssh_collect.py ssh_health.py uptime.py ssh_traffic.py rollup.py audit.py incidents.py suppressions.py acks.py degradation.py storm.py noise_source.py tunnels.py tape.py call_quality.py iface_traffic.py services_catalog.py syslog_rx.py boards.py public_status.py local_time.py node_clock.py band_check.py deleted_nodes.py
+python -m py_compile app.py scanner.py config.py database.py rf_stats.py observations.py couch_client.py voip.py voip_proto.py voip_session.py agent.py mesh_diagnostics.py gateway.py reports.py link_diagnostics.py infra_audit.py change_log.py channel_map.py notify.py unreachable.py link_watch.py fetch_offline_map.py drift.py cleanup.py collector_health.py maintenance.py channel_planner.py notes.py aim_check.py site_matrix.py airtime.py power_advisor.py route_watch.py weather.py health_score.py heatmap.py swimlanes.py path_view.py spof.py site_dashboard.py capacity.py weekly_report.py link_budget.py rollout.py change_verdict.py ghost_trackers.py wifi_survey.py babel_view.py service_check.py hygiene.py playback.py waterfall.py auth.py db_care.py distributed_status.py welcome.py align.py club_report.py routing_errors.py spectrum_view.py prom_source.py prom_watch.py link_alerts.py link_potential.py embeds.py phones.py ssh_collect.py ssh_health.py uptime.py ssh_traffic.py rollup.py audit.py incidents.py suppressions.py acks.py degradation.py storm.py noise_source.py tunnels.py tape.py call_quality.py iface_traffic.py services_catalog.py syslog_rx.py boards.py public_status.py local_time.py node_clock.py band_check.py deleted_nodes.py dtd_ping.py node_selftest.py
 
 # Tests (fixture databases in temp files; never the live DB or the network)
 python -m pytest

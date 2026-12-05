@@ -155,6 +155,11 @@ TABLES = {
     'routing_errors': ('Mesh state', 'Tunnel neighbours that answer but that routing reports as not routable.', {}),
 
     # --- History
+    'dtd_ping_history': ('History', 'Cable (DtD) link pings: every few minutes the router end of each cable '
+                         'link pings the other end through its own ping CGI (5 packets). Kept about 31 days.', {
+        'source_node': 'the node that sent the pings (the end with more cable links)',
+        'target_node': 'the cabled neighbour', 'ping_avg': 'ms (healthy cable: about 1 ms)',
+        'ping_loss': '% (100 when the CGI gave no result)', 'jitter': 'ms'}),
     'link_history': ('History', 'One sample per link direction per scan (about every 5 minutes), kept about '
                      '30 days. The richest RF history.', {
         'quality': 'LQM quality %', 'lq': 'routing link quality %', 'snr': 'dB (source hears target)',

@@ -8,6 +8,7 @@ const NodePage = {
         document.getElementById('node-scan-now')?.addEventListener('click', () => this.scanNow());
         document.getElementById('node-incident-report-btn')?.addEventListener('click', () => this.generateIncidentReport());
         document.getElementById('node-troubleshoot-btn')?.addEventListener('click', () => this.runTroubleshoot());
+        document.getElementById('node-selftest-btn')?.addEventListener('click', () => this.runSelfTest());
         const traceSource = document.getElementById('trace-source');
         if (traceSource && !traceSource.value) traceSource.value = this.nodeName;
         document.getElementById('trace-run')?.addEventListener('click', () => {
@@ -714,6 +715,71 @@ const NodePage = {
         }
     },
 
+    async runSelfTest() {
+        const btn = document.getElementById('node-selftest-btn');
+        const box = document.getElementById('node-selftest');
+        if (!box) return;
+        const neighbours = document.getElementById('node-selftest-neighbours')?.checked !== false;
+        if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+        const started = Date.now();
+        box.innerHTML = '<p class="loading">Running every test on this node' + (neighbours ? ', its links and its neighbours' : ' and its links')
+            + '. Live probes run in parallel; this takes about a minute…</p>';
+        try {
+            const resp = await fetch(`/api/selftest/${encodeURIComponent(this.nodeName)}?neighbours=${neighbours ? 1 : 0}`, { method: 'POST' });
+            const data = await resp.json();
+            if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
+            this.selfTest = data;
+            this.renderSelfTest();
+        } catch (error) {
+            box.innerHTML = `<p class="error">Self-test failed: ${this.escapeHtml(error.message)} (after ${Math.round((Date.now() - started) / 1000)} s)</p>`;
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'Run full self-test'; }
+        }
+    },
+
+    renderSelfTest() {
+        const box = document.getElementById('node-selftest');
+        const r = this.selfTest;
+        if (!box || !r) return;
+        const e = v => this.escapeHtml(v == null ? '' : String(v));
+        const label = { pass: 'PASS', marginal: 'MARGINAL', fail: 'FAIL', info: 'INFO', skip: 'SKIP' };
+        const badge = st => `<span class="st-badge st-${e(st)}">${label[st] || e(st)}</span>`;
+        const counts = s => ['fail', 'marginal', 'pass', 'info', 'skip']
+            .filter(k => s[k]).map(k => `<span class="st-count st-${k}">${s[k]} ${label[k].toLowerCase()}</span>`).join(' ');
+        const showAll = !!this.selfTestShowAll;
+        const row = x => `<tr class="st-row st-row-${e(x.status)}">
+            <td>${badge(x.status)}</td>
+            <td><strong>${e(x.name)}</strong>${x.learned ? ` <span class="st-learned" title="Why this test exists: ${e(x.learned)}">learned</span>` : ''}</td>
+            <td>${e(x.value ?? '')}${x.expect ? `<div class="st-expect">expect ${e(x.expect)}</div>` : ''}</td>
+            <td>${e(x.detail || '')}${x.fix ? `<div class="st-fix"><strong>Fix:</strong> ${e(x.fix)}</div>` : ''}</td></tr>`;
+        const kindLabel = { node: 'This node', link: 'Link', neighbour: 'Neighbour' };
+        const sections = r.sections.map(s => {
+            const shown = showAll ? s.results : s.results.filter(x => x.status === 'fail' || x.status === 'marginal');
+            const hidden = s.results.length - shown.length;
+            const open = s.kind === 'node' || s.summary.overall !== 'pass';
+            const href = s.kind === 'neighbour' ? ` <a href="/nodes/${encodeURIComponent(s.subject)}" class="form-hint">open</a>` : '';
+            return `<details class="st-section st-sec-${e(s.summary.overall)}" ${open ? 'open' : ''}>
+                <summary>${badge(s.summary.overall)} <span class="st-kind">${kindLabel[s.kind] || ''}</span>
+                    <strong>${e(s.title)}</strong>${href} <span class="st-counts">${counts(s.summary)}</span></summary>
+                ${shown.length ? `<table class="data-table st-table"><thead><tr><th></th><th>Test</th><th>Measured</th><th>Detail and fix</th></tr></thead>
+                    <tbody>${shown.map(row).join('')}</tbody></table>` : '<p class="st-allgood">Every test passed.</p>'}
+                ${hidden && !showAll ? `<p class="form-hint">${hidden} passing / info / skipped results hidden.</p>` : ''}
+            </details>`;
+        }).join('');
+        const o = r.summary.overall;
+        const headline = { pass: 'Everything passed', marginal: 'Working, with marginal results', fail: 'Problems found' }[o] || o;
+        box.innerHTML = `<div class="st-header st-head-${e(o)}">
+                ${badge(o)} <strong>${e(headline)}</strong> <span class="st-counts">${counts(r.summary)}</span>
+                <span class="form-hint">${e(r.generated_at)} · ${e(r.duration_s)} s · ${e(r.tests_known)} tests in the catalog
+                ${r.live ? '' : ` · live probes skipped: ${e(r.live_skip || '')}`}</span>
+                <label class="header-checkbox"><input type="checkbox" id="node-selftest-all" ${showAll ? 'checked' : ''}> Show passing results</label>
+            </div>${sections}`;
+        document.getElementById('node-selftest-all')?.addEventListener('change', ev => {
+            this.selfTestShowAll = ev.target.checked;
+            this.renderSelfTest();
+        });
+    },
+
     async runTroubleshoot() {
         const btn = document.getElementById('node-troubleshoot-btn');
         const container = document.getElementById('node-troubleshoot');
@@ -900,12 +966,13 @@ const NodePage = {
      *  with no radio links, such as a site router on cable links, gets a note
      *  in place of four empty charts. */
     renderNoRadioNote() {
-        const charts = document.querySelector('.node-page-charts');
+        const charts = document.getElementById('np-link-charts');
         if (!charts) return;
         const links = this.data.all_links || [];
         const radio = links.some(l => String(l.link_type || '').toUpperCase() === 'RF');
         const history = (this.data.quality_history || []).length || (this.data.ping_history || []).length;
         const noRadio = links.length > 0 && !radio && !history;
+        const cable = Object.keys(this.data.cable_ping_history || {}).length > 0;
         let note = document.getElementById('np-no-radio-note');
         if (noRadio && !note) {
             note = document.createElement('p');
@@ -916,14 +983,80 @@ const NodePage = {
         if (note) {
             const types = [...new Set(links.map(l => l.link_type).filter(Boolean))].join(', ');
             note.textContent = noRadio
-                ? `This node has only cable or tunnel links (${types}); these charts cover radio links. `
-                  + 'See Node Health above for its own ping, uptime and load, and Connected Nodes below for its links.'
+                ? `This node has only cable or tunnel links (${types}), so there are no radio link charts. `
+                  + (cable ? 'Its cable links are charted below. ' : '')
+                  + 'See Node Health above for its own load and memory, and Connected Nodes below for its links.'
                 : '';
             note.hidden = !noRadio;
         }
         charts.hidden = noRadio;
         const range = document.getElementById('np-chart-hours');
-        if (range) range.hidden = noRadio;
+        if (range) range.hidden = noRadio && !cable;
+    },
+
+    /** One line per cable (DtD) link: ping avg from the router end (dtd_ping.py). */
+    renderCablePing(since) {
+        const box = document.getElementById('np-cable-ping');
+        const canvas = document.getElementById('node-page-cable-ping-chart');
+        if (!box || !canvas) return;
+        const hist = this.data.cable_ping_history || {};
+        const peers = Object.keys(hist).sort();
+        box.hidden = peers.length === 0;
+        if (this.charts.cablePing) { this.charts.cablePing.destroy(); this.charts.cablePing = null; }
+        if (!peers.length) return;
+        const colors = ['#2a7de1', '#e67e22', '#16a085', '#8e44ad', '#c0392b', '#7f8c8d', '#d4ac0d', '#2c3e50'];
+        const rowsOf = p => hist[p].filter(r => { const t = new Date(r.timestamp).getTime(); return isNaN(t) || t >= since; });
+        const datasets = peers.map((p, i) => {
+            const rows = rowsOf(p);
+            return {
+                label: p, borderColor: colors[i % colors.length], backgroundColor: colors[i % colors.length],
+                borderWidth: 1.5, spanGaps: false,
+                data: rows.map(r => ({ x: new Date(r.timestamp), y: r.avg, loss: r.loss, from: r.from })),
+                pointRadius: rows.map(r => (r.loss > 0 ? 4 : 0)),
+                pointBackgroundColor: rows.map(r => (r.loss > 0 ? '#d63031' : colors[i % colors.length])),
+                pointStyle: rows.map(r => (r.loss > 0 ? 'triangle' : 'circle')),
+            };
+        });
+        this.charts.cablePing = new Chart(canvas, {
+            type: 'line',
+            data: { datasets },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'nearest', axis: 'x' },
+                scales: { x: { type: 'time' }, y: { beginAtZero: true, title: { display: true, text: 'ms' } } },
+                plugins: {
+                    legend: { display: true, position: 'top' },
+                    tooltip: { callbacks: { label: c => {
+                        const r = c.raw || {};
+                        return `${c.dataset.label}: ${r.y == null ? 'no reply' : r.y.toFixed(2) + ' ms'}`
+                            + (r.loss ? `, ${r.loss}% loss` : '') + (r.from ? ` (from ${r.from})` : '');
+                    } } }
+                }
+            }
+        });
+        const e = v => this.escapeHtml(v == null ? '' : String(v));
+        const stat = rows => {
+            const avgs = rows.map(r => r.avg).filter(v => v != null);
+            const losses = rows.map(r => r.loss).filter(v => v != null);
+            return {
+                n: rows.length,
+                avg: avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null,
+                max: avgs.length ? Math.max(...avgs) : null,
+                loss: losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : null,
+                lost: losses.filter(v => v >= 100).length,
+            };
+        };
+        const cls = (v, good, marg) => (v == null ? '' : v <= good ? 'st-pass' : v <= marg ? 'st-marginal' : 'st-fail');
+        const rows = peers.map(p => {
+            const s = stat(rowsOf(p));
+            return `<tr><td><a href="/nodes/${encodeURIComponent(p)}">${e(p)}</a></td><td>${s.n}</td>
+                <td class="${cls(s.avg, 5, 20)}">${s.avg == null ? '—' : s.avg.toFixed(2) + ' ms'}</td>
+                <td>${s.max == null ? '—' : s.max.toFixed(2) + ' ms'}</td>
+                <td class="${cls(s.loss, 0.5, 5)}">${s.loss == null ? '—' : s.loss.toFixed(1) + '%'}</td><td>${s.lost}</td></tr>`;
+        }).join('');
+        document.getElementById('np-cable-ping-table').innerHTML = `<table class="data-table compact">
+            <thead><tr><th>Cabled to</th><th>Rounds</th><th>Avg</th><th>Worst avg</th><th>Loss</th><th>Rounds all lost</th></tr></thead>
+            <tbody>${rows}</tbody></table>`;
     },
 
     /** 1H / 6H / 12H / 24H over the 24 h the page loads (as the Nodes list's old Details panel had). */
@@ -945,6 +1078,7 @@ const NodePage = {
         this.bindChartHours();
         this.renderNoRadioNote();
         const since = Date.now() - this.chartHours * 3600e3;
+        this.renderCablePing(since);
         const recent = rows => rows.filter(row => { const t = new Date(row.timestamp).getTime(); return isNaN(t) || t >= since; });
         const qualityHistory = recent(this.data.quality_history || []);
         const pingHistory = recent(this.data.ping_history || []);

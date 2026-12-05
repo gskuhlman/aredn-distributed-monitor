@@ -73,6 +73,20 @@
                 <button type="button" class="node-group-btn" data-group="tools">Tools</button>
                 <button type="button" class="node-group-btn" data-group="all">All</button>
             </nav>
+            <section class="node-page-section" data-group="overview" id="node-selftest-section">
+                <h2>Full Self-Test</h2>
+                <p class="health-footnote">Runs every check the monitor knows on this node, each of its links and each neighbour:
+                    live pings and traceroutes (from the monitor and from the node itself), the web API, and every stored
+                    reading (scanner, SSH, Prometheus, Mesh Health, the link diagnosis, clock, firmware). Nothing is changed
+                    on any node, nothing restarts and no WiFi scan runs. Takes about a minute.</p>
+                <div class="report-actions">
+                    <button id="node-selftest-btn" class="btn btn-primary selftest-btn">Run full self-test</button>
+                    <label class="header-checkbox"><input type="checkbox" id="node-selftest-neighbours" checked> Test neighbours too</label>
+                    <a href="/api/selftest-catalog" target="_blank" class="form-hint">test catalog</a>
+                </div>
+                <div id="node-selftest"></div>
+            </section>
+
             <section class="node-page-section" data-group="overview">
                 <h2>Node Information</h2>
                 <div id="node-summary"></div>
@@ -138,7 +152,7 @@
                     <button type="button" class="time-btn" data-hours="12">12H</button>
                     <button type="button" class="time-btn active" data-hours="24">24H</button>
                 </div>
-                <div class="node-page-charts">
+                <div class="node-page-charts" id="np-link-charts">
                     <div class="chart-card">
                         <h4>Link Quality (%)</h4>
                         <canvas id="node-page-quality-chart"></canvas>
@@ -155,6 +169,13 @@
                         <h4>Throughput (Mbps)</h4>
                         <canvas id="node-page-throughput-chart"></canvas>
                     </div>
+                </div>
+                <div id="np-cable-ping" hidden>
+                    <h3>Cable Link Ping <small class="form-hint">each cable (DtD) link, pinged from the router end every few minutes; red points lost packets</small></h3>
+                    <div class="chart-card np-cable-card">
+                        <canvas id="node-page-cable-ping-chart"></canvas>
+                    </div>
+                    <div id="np-cable-ping-table"></div>
                 </div>
             </section>
 
