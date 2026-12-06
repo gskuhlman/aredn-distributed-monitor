@@ -3218,3 +3218,7 @@ tr.site-down td { opacity: 0.65; }
 /* Account page: one-time setup links */
 .acct-setup-link input { width: 100%; min-width: 22em; margin: 4px 0; font-family: monospace; font-size: .85em; }
 .acct-setup-state { margin-top: 4px; }
+
+/* Weekly report: node and RF link tables */
+#wr-tables h4 { margin: 14px 0 6px; }
+.wr-table td:not(:first-child):not(:nth-child(2)) { text-align: right; }

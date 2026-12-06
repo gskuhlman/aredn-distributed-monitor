@@ -270,6 +270,74 @@ def _site_uptime(start, end):
     return out
 
 
+def _node_table(start, end):
+    """Every polled node this week: uptime %, down minutes, average response
+    time and load (node_health_history: the scanner's own polls)."""
+    import uptime
+    s_, e_ = _fmt(start), _fmt(end)
+    with database.get_connection() as conn:
+        up = uptime.node_uptime(s_, e_, None, conn)
+        avgs = {r['node_name']: r for r in conn.execute('''
+            SELECT node_name, AVG(response_ms) AS resp, AVG(load1) AS load
+            FROM node_health_history WHERE timestamp >= ? AND timestamp < ? AND reachable = 1
+              AND probe_via IS NULL GROUP BY node_name''', (s_, e_))}
+        infra = set(database.get_infrastructure_nodes())
+    out = []
+    for name, u in up.items():
+        a = avgs.get(name)
+        out.append({'node': name, 'infrastructure': name in infra, 'uptime_pct': u.get('uptime_pct'),
+                    'down_minutes': round(u.get('down_minutes') or 0),
+                    'avg_response_ms': round(a['resp']) if a and a['resp'] is not None else None,
+                    'avg_load': round(a['load'], 2) if a and a['load'] is not None else None,
+                    'reboots': u.get('reboots') or 0})
+    out.sort(key=lambda r: (r['uptime_pct'] if r['uptime_pct'] is not None else 101, r['node']))
+    return out
+
+
+def _rf_links(start, end):
+    """Every RF link this week, per direction (link_history_hourly, weighted by
+    samples): quality, SNR both ways, ping, jitter, PHY rates, and the average
+    iperf result for that direction."""
+    s_, e_ = _fmt(start), _fmt(end)
+
+    def w(col):
+        return f'SUM({col} * samples) / NULLIF(SUM(CASE WHEN {col} IS NOT NULL THEN samples END), 0)'
+    with database.get_connection() as conn:
+        rows = conn.execute(f'''
+            SELECT source_node, target_node, SUM(samples) AS n, {w('quality_med')} AS q, {w('snr_med')} AS snr,
+                   {w('rev_snr_med')} AS rev_snr, {w('ping_avg_med')} AS ping, {w('jitter_med')} AS jitter,
+                   {w('tx_bitrate_med')} AS tx, {w('rx_bitrate_med')} AS rx
+            FROM link_history_hourly WHERE link_type = 'RF' AND hour >= ? AND hour < ?
+            GROUP BY source_node, target_node''', (s_, e_)).fetchall()
+        iperf = {(r['source'], r['target']): (r['mbps'], r['runs']) for r in conn.execute('''
+            SELECT source, target, AVG(mbps) AS mbps, COUNT(*) AS runs FROM iperf_results
+            WHERE ok = 1 AND mbps IS NOT NULL AND timestamp >= ? AND timestamp < ? GROUP BY source, target''', (s_, e_))}
+
+    def r1(v, nd=1):
+        return None if v is None else (round(v) if nd == 0 else round(v, nd))
+    out = []
+    for r in rows:
+        ip = iperf.get((r['source_node'], r['target_node']))
+        out.append({'source': r['source_node'], 'target': r['target_node'], 'samples': r['n'],
+                    'avg_quality': r1(r['q'], 0), 'avg_snr': r1(r['snr'], 0), 'rev_snr': r1(r['rev_snr'], 0),
+                    'avg_ping_ms': r1(r['ping']), 'jitter_ms': r1(r['jitter']),
+                    'iperf_mbps': r1(ip[0]) if ip else None, 'iperf_runs': ip[1] if ip else 0,
+                    'tx_mbps': r1(r['tx']), 'rx_mbps': r1(r['rx'])})
+    out.sort(key=lambda r: (r['source'], r['target']))
+    return out
+
+
+def _table(headers, rows, aligns):
+    """Fixed-width text table (email / copy)."""
+    cells = [[('-' if v is None else str(v)) for v in row] for row in rows]
+    widths = [max([len(h)] + [len(c[i]) for c in cells]) for i, h in enumerate(headers)]
+
+    def line(vals):
+        return '  ' + '  '.join(v.ljust(widths[i]) if aligns[i] == 'l' else v.rjust(widths[i])
+                                for i, v in enumerate(vals)).rstrip()
+    return [line(headers), line(['-' * x for x in widths])] + [line(c) for c in cells]
+
+
 def _services(start, end):
     """Service checks this week (service_check.availability): totals and the services that missed checks."""
     import service_check
@@ -339,6 +407,8 @@ def build(end=None, days=7):
     _section(out, 'site_outages', lambda: _site_outages(start, end))
     _section(out, 'site_uptime', lambda: _site_uptime(start, end))
     _section(out, 'services', lambda: _services(start, end))
+    _section(out, 'nodes', lambda: _node_table(start, end))
+    _section(out, 'rf_links', lambda: _rf_links(start, end))
     _section(out, 'hygiene', lambda: _hygiene(start))
     _section(out, 'infrastructure', _infrastructure)
     _section(out, 'selftest', lambda: __import__('selftest_history').week_changes(start, end))
@@ -473,6 +543,26 @@ def render_text(r, short=False):
           3 if short else 5)
     if not short:
         block('Weather-flagged links', r.get('weather'), lambda w: f"{w['link']}: {'; '.join(w['verdicts'])}", lim)
+    nodes, rf = r.get('nodes'), r.get('rf_links')
+    if short:
+        if isinstance(nodes, list) and isinstance(rf, list):
+            lines.append(f"\nNode list ({len(nodes)}) and RF links ({len(rf)}): in the full report.")
+    else:
+        if _err(nodes):
+            lines.append(f"\nNodes: unavailable ({nodes['error']})")
+        elif nodes:
+            lines.append(f"\nNodes ({len(nodes)}, lowest uptime first; * = infrastructure):")
+            lines.extend(_table(['Node', 'Uptime %', 'Down (min)', 'Avg resp (ms)', 'Avg load'],
+                                [[n['node'] + (' *' if n['infrastructure'] else ''), n['uptime_pct'], n['down_minutes'],
+                                  n['avg_response_ms'], n['avg_load']] for n in nodes], 'lrrrr'))
+        if _err(rf):
+            lines.append(f"\nRF links: unavailable ({rf['error']})")
+        elif rf:
+            lines.append(f"\nRF links ({len(rf)}, each direction; SNR dB, ping/jitter ms, Mbps):")
+            lines.extend(_table(['Source', 'Target', 'Avg Q %', 'Avg SNR', 'Rev SNR', 'Avg ping', 'Jitter', 'iperf',
+                                 'TX Mbps', 'RX Mbps'],
+                                [[x['source'], x['target'], x['avg_quality'], x['avg_snr'], x['rev_snr'], x['avg_ping_ms'],
+                                  x['jitter_ms'], x['iperf_mbps'], x['tx_mbps'], x['rx_mbps']] for x in rf], 'llrrrrrrrr'))
     text = '\n'.join(lines)
     if short and len(text) > CHAT_LIMIT:
         text = text[:CHAT_LIMIT - 20] + '\n… (full report in the app)'

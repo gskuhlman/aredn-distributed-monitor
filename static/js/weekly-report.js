@@ -104,6 +104,28 @@ const WeeklyReportPanel = {
         const r = await fetch(`/api/weekly-reports/${id}`).then(x => x.json());
         document.getElementById('wr-view').classList.remove('hidden');
         document.getElementById('wr-text').textContent = r.text;
+        document.getElementById('wr-tables').innerHTML = this.tables(r.summary || {});
+    },
+
+    tables(s) {
+        const e = v => this.esc(v ?? '–');
+        const link = n => `<a href="/nodes/${encodeURIComponent(n)}">${this.esc(n)}</a>`;
+        let html = '';
+        if (Array.isArray(s.nodes) && s.nodes.length) {
+            html += `<h4>Nodes (${s.nodes.length}, lowest uptime first)</h4><div class="table-scroll-wrapper"><table class="info-table diag-table wr-table">
+                <thead><tr><th>Node</th><th>Uptime %</th><th>Down (min)</th><th>Avg resp (ms)</th><th>Avg load</th></tr></thead><tbody>
+                ${s.nodes.map(n => `<tr><td>${link(n.node)}${n.infrastructure ? ' <small>infra</small>' : ''}</td><td>${e(n.uptime_pct)}</td>
+                    <td>${e(n.down_minutes)}</td><td>${e(n.avg_response_ms)}</td><td>${e(n.avg_load)}</td></tr>`).join('')}</tbody></table></div>`;
+        }
+        if (Array.isArray(s.rf_links) && s.rf_links.length) {
+            html += `<h4>RF links (${s.rf_links.length}, each direction)</h4><div class="table-scroll-wrapper"><table class="info-table diag-table wr-table">
+                <thead><tr><th>Source</th><th>Target</th><th>Avg Q %</th><th>Avg SNR</th><th>Rev SNR</th><th>Avg ping (ms)</th><th>Jitter (ms)</th>
+                <th>iperf (Mbps)</th><th>TX Mbps</th><th>RX Mbps</th></tr></thead><tbody>
+                ${s.rf_links.map(x => `<tr><td>${link(x.source)}</td><td>${link(x.target)}</td><td>${e(x.avg_quality)}</td><td>${e(x.avg_snr)}</td>
+                    <td>${e(x.rev_snr)}</td><td>${e(x.avg_ping_ms)}</td><td>${e(x.jitter_ms)}</td>
+                    <td title="${e(x.iperf_runs)} run(s) this week">${e(x.iperf_mbps)}</td><td>${e(x.tx_mbps)}</td><td>${e(x.rx_mbps)}</td></tr>`).join('')}</tbody></table></div>`;
+        }
+        return html;
     },
 
     async send(id, btn) {
