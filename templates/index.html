@@ -472,6 +472,15 @@
                         <!-- Needs-attention tiles (status-tiles.js); each opens its section or page -->
                         <div id="status-tiles" class="rpt-summary status-tiles" aria-label="What needs attention"></div>
                         <div id="tk-banners"></div>
+                        <!-- On the air tape (tape.js) -->
+                        <div class="diag-section">
+                            <h3>On the Air <small id="tape-headline" class="form-hint"></small></h3>
+                            <div class="mh-controls">
+                                <label class="checkbox-label"><input type="checkbox" id="tape-group"> Group by callsign</label>
+                                <button id="tape-refresh" class="btn btn-secondary btn-small">Refresh</button>
+                            </div>
+                            <div id="tape-report"><p class="log-empty">Loading…</p></div>
+                        </div>
                         <!-- What's happening (ticker.js) -->
                         <div class="diag-section">
                             <h3>What's Happening <small class="form-hint">open incidents, maintenance and the newest warnings and recoveries</small>
@@ -491,15 +500,6 @@
                             </div>
                             <div id="tk-scroll" class="tk-scroll"></div>
                             <ul id="tk-list" class="ticker-list"><li>Loading…</li></ul>
-                        </div>
-                        <!-- On the air tape (tape.js) -->
-                        <div class="diag-section">
-                            <h3>On the Air <small id="tape-headline" class="form-hint"></small></h3>
-                            <div class="mh-controls">
-                                <label class="checkbox-label"><input type="checkbox" id="tape-group"> Group by callsign</label>
-                                <button id="tape-refresh" class="btn btn-secondary btn-small">Refresh</button>
-                            </div>
-                            <div id="tape-report"><p class="log-empty">Loading…</p></div>
                         </div>
                         <div class="diag-section" data-diag="health">
                             <h3>Mesh Health Check <small class="form-hint">network-wide problem finder, scoped by scan boundaries</small></h3>

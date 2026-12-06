@@ -31,7 +31,7 @@ The header menu groups the pages; a shared filter bar under it (Nodes: All / Sel
 
 ### Overview
 
-- **Status** (home page): needs-attention tiles (starting node, Mesh Health findings, one-way links, noise, route detours, radio alarms, services down, phones down, silenced services, new nodes, maintenance); **What's Happening** ticker of incidents, maintenance, warnings and recoveries, each line linking to the page for that problem; **Status notes** (pinned operator messages with a start and end, also shown on the wall and the club page); Mesh Health Check; Link Watch (noise-floor jumps, one-way links); Node Uptime; On the Air tape; New Nodes; Service Checks.
+- **Status** (home page): needs-attention tiles (starting node, Mesh Health findings, one-way links, noise, route detours, radio alarms, services down, phones down, silenced services, new nodes, maintenance); On the Air tape; **What's Happening** ticker of incidents, maintenance, warnings and recoveries, each line linking to the page for that problem; **Status notes** (pinned operator messages with a start and end, also shown on the wall and the club page); Mesh Health Check; Link Watch (noise-floor jumps, one-way links); Node Uptime; New Nodes; Service Checks.
 - **Incidents:** automatic incidents for a lost starting node, a site outage (every radio at a site down; cause power or network) and nodes cut off behind one failed link, so one alert goes out per incident instead of one per node; manual incidents with a timeline, notes and linked changes.
 - **Agencies board** (`/board/agencies`) and **Wall display** (`/wall`): one tile per served agency or site, ticker line, plain-language details, the mesh on a real map, 24 h on-the-air tape, storm banner; full screen with F.
 
