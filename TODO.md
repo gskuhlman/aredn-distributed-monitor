@@ -639,15 +639,15 @@ COL ↔ MMC backbone 5660/40 (from 5640).
       litebeam tx failures 1.4% -> 12.5% within the hour, SNR -3 dB; since then 6-10%, rate 6-18 Mb/s, SNR 30-35 dB
       (15-19 dB under the path budget). rkt-w's own noise floor is clean (-115 dBm, SSH survey); no SSH data from the
       litebeam (6 m up). Traffic over it doubled 12-04 evening when square-one (re-aimed) dropped its link to rkt-w.
-      Suspects at the litebeam end: obstruction/icing or local interference; kd0cgn-prt01/02-sq run 40 MHz on 5885
-      (5865-5905, overlaps 5895-5905), first seen 2026-12-02, location unknown. Ask kf0jcl for the litebeam's
-      noise floor / a look at the dish; ask kd0cgn where the prt link is.
-- [ ] Why the monitor reaches COL over that hop: Babel picks the lowest total cost from kd0cgn-prox. Via kf0jcl-qth
-      tunnel 206 + DtD 96 + RF 512 = ~814; via the EOC VM / EOC->MMC / MMC->COL backbone ~1025; via the
-      kd0cgn-prox <-> w0gq-mmc-ac2 tunnel 1000+ (mmc-ac2 reports rxcost 1000 on it, everyone else 206). Babel's cost
-      counts lost hellos, not data retries, so a link losing 40% of data still looks cheap. Fix options (owners'
-      OK needed): find out why the mmc-ac2 tunnel costs 1000 (tunnel weight set? hello loss?), or raise the
-      litebeam link cost until it is fixed.
+      Suspects at the litebeam end: obstruction/icing or local interference (not kd0cgn-prt01/02-sq: test nodes
+      in kd0cgn's basement ~10 miles away). Ask kf0jcl for the litebeam's noise floor / a look at the dish.
+- [ ] Babel into COL (2026-12-06, from the nodes' own route tables; the AREDN mesh page `etx` is the refmetric):
+      from kd0cgn-prox, rkt-w goes via kf0jcl-qth -> litebeam (206 + 96 + litebeam link 256-682, swinging every
+      few seconds as its hellos get lost = 558-984) instead of the backbone (225 + 704 = 1025 via nm5pb-eoc-vm ->
+      EOC -> MMC -> COL); the rest of COL stays on the backbone. The prox <-> mmc-ac2 tunnel costs 1000 on purpose
+      (set with kd0cgn to stop the 2-hour MMC WiFi reset flapping routes). kj0dx-qth-ub and kf9mt-home-litebeam
+      reach the mesh only through COL; square-one via the ka0ies-hapac4 tunnel (600) is 952 to rkt-s.
+      Option (kf0jcl's / the owners' OK): raise the litebeam link cost until the link is fixed.
 - [ ] Fix n9pno-dstar's longitude: 90.62 should be -90.62.
 - [ ] Check w0gq-mmc-rkt-o13 and w0gq-eoc-rkt-o13 (omnis hearing nothing): channel and SSID.
 - [ ] Afterwards: check RF Stats for an rkt-n ↔ rkt-s link or clients linked to the opposite
