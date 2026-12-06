@@ -125,7 +125,25 @@ def client(owners):
     @app.route('/api/me', methods=['PATCH'])
     def me():
         return jsonify({'cs': auth.current_callsign(), 'admin': auth.is_admin()})
+
+    @app.route('/api/selftest/<name>', methods=['POST'])
+    def selftest(name):
+        return auth.node_denied(name) or jsonify({'ok': True})
     return app.test_client()
+
+
+def test_owner_tests_only_own_nodes(client):
+    auth.set_password('admin password')
+    auth._failures.clear()
+    assert client.post('/api/selftest/kf9mt-home-litebeam').status_code == 401     # not logged in
+    users.set_password('kf9mt', 'correct horse')
+    assert client.post('/api/auth/login', json={'user': 'kf9mt', 'password': 'correct horse'}).status_code == 200
+    assert client.post('/api/selftest/kf9mt-home-litebeam').status_code == 200     # own node
+    r = client.post('/api/selftest/w0gq-col-rkt-s')                                 # someone else's
+    assert r.status_code == 403 and 'owner' in r.get_json()['error']
+    assert client.post('/api/auth/login', json={'password': 'admin password'}).status_code == 200
+    assert client.post('/api/selftest/w0gq-col-rkt-s').status_code == 200          # admin: any node
+    auth._failures.clear()
 
 
 def test_user_login_and_permissions(client):

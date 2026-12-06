@@ -13,8 +13,9 @@ that header from the reverse proxy counts as logged in.
 
 Users (users.py): besides the admin password, a node owner logs in with
 callsign + password (an admin sets the first one). A user's session may only
-change their own settings and alerts (USER_PATHS, checked again in the
-handlers); everything else answers 403 unless the user has admin power
+change their own settings and alerts, and run the self-test and hop-loss
+check on their own nodes (USER_PATHS, checked again in the handlers with
+node_denied); everything else answers 403 unless the user has admin power
 (`users.is_admin`, read on every request so removing it applies at once).
 The admin password, the proxy header, and an install without a password are
 admin.
@@ -56,11 +57,13 @@ OPEN_POSTS = [re.compile(p) for p in (
     r'^/api/changes$',            # anyone may document a change (add only; edit/delete need the login)
 )]
 # A logged-in user without admin power may change only these (the handlers
-# check it is their own account / alerts).
+# check it is their own account / alerts / node).
 USER_PATHS = [re.compile(p) for p in (
     r'^/api/me(/.*)?$',
     r'^/api/service-alerts$',
     r'^/api/services/mute$',
+    r'^/api/selftest/[^/]+$',     # owners test their own nodes (node_denied)
+    r'^/api/hop-loss/[^/]+$',
 )]
 MAX_FAILS = 5
 FAIL_WINDOW_S = 300
@@ -154,6 +157,18 @@ def is_admin():
         return True     # logged in with the admin password
     import users
     return users.is_admin(cs)
+
+
+def node_denied(node_name):
+    """None when the caller may act on this node (admin, or the logged-in
+    owner: the node name starts with their callsign), else a 403 response."""
+    if is_admin():
+        return None
+    import users
+    if users.owns(current_callsign(), node_name):
+        return None
+    return jsonify({'error': 'Only the node owner (logged in with their callsign) or an admin can test this node',
+                    'admin_required': True}), 403
 
 
 def _open(path):

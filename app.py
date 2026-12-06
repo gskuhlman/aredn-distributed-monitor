@@ -3158,7 +3158,11 @@ def api_report_incident(name):
 def api_selftest(name):
     """Full self-test of a node and its links and neighbours (node_selftest.py):
     every non-disruptive live probe plus every stored-data check, each graded
-    pass / marginal / fail with a fix."""
+    pass / marginal / fail with a fix. Admins test any node; a logged-in owner
+    tests their own."""
+    denied = auth.node_denied(name.lower())
+    if denied:
+        return denied
     result = node_selftest.run(name.lower(), neighbours=request.args.get('neighbours', '1') != '0')
     if result.get('error'):
         return jsonify(result), 429 if result.get('busy') else 404
@@ -3202,7 +3206,11 @@ def api_selftest_grid():
 
 @app.route('/api/hop-loss/<name>', methods=['POST'])
 def api_hop_loss(name):
-    """Where along the path from the monitor are packets lost (hop_loss.py)."""
+    """Where along the path from the monitor are packets lost (hop_loss.py).
+    Admins check any node; a logged-in owner checks their own."""
+    denied = auth.node_denied(name.lower())
+    if denied:
+        return denied
     res = hop_loss.locate(name.lower())
     if res.get('error') and not res.get('hops'):
         return jsonify(res), 503 if 'hops' not in res and 'ip' not in res else 502

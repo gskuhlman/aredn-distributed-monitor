@@ -18,8 +18,8 @@ Loose ends to pick up:
 - [ ] E-mail From address is aredn-monitor@eiedn-app1.local.mesh; change it if a real domain is wanted.
 - [ ] Set user passwords on /account (the user does this).
 - [ ] Open the node page self-test and cable ping chart in a browser (logged in) and check them.
-- [ ] Self-test needs a login: to open it to everyone, add `^/api/selftest/[^/]+$` to auth.py OPEN_POSTS
-      (the user's call).
+- [x] Self-test login (2026-12-06, the user's call): stays behind the login. Owners log in with their callsign
+      and test (and run the hop-loss check on) their own nodes; admins test any node (auth.node_denied).
 
 Open items, by group: service checks #95, #96, #97, #99; features #59, #61, #90, #91, #49;
 need others or field work #47, #75, #84, #93; plus the pending radio work at the bottom.
@@ -634,8 +634,20 @@ COL ↔ MMC backbone 5660/40 (from 5640).
 - [ ] COL S (w0gq-col-rkt-s) has 8–9% 24 h ping loss to ka0ies-square-one and kf9mt-home-litebeam, and a
       14 dB SNR imbalance on the square-one link (2026-12-05); recheck after the channel move.
 - [ ] w0gq-mmc-ac2 port lan2 runs at 10 Mb/s (2026-12-05 self-test): check the cable or what is plugged in.
-- [ ] The monitor's path to COL runs kd0cgn-prox -> kf0jcl-qth -> kf0jcl-qth-litebeam5ac -> (RF) -> w0gq-col-rkt-w,
-      and that RF hop lost 40% pinged from the litebeam itself (2026-12-05 hop locator): the 20-40% loss to COL.
+- [ ] kf0jcl-qth-litebeam5ac <-> w0gq-col-rkt-w (5900/10, 1.86 km) loses 20-60% in both directions (2026-12-06,
+      5-ping rounds from each end; rkt-e->kj0dx and rkt-s->kf9mt 0% at the same time). Started 2026-12-04 00:00:
+      litebeam tx failures 1.4% -> 12.5% within the hour, SNR -3 dB; since then 6-10%, rate 6-18 Mb/s, SNR 30-35 dB
+      (15-19 dB under the path budget). rkt-w's own noise floor is clean (-115 dBm, SSH survey); no SSH data from the
+      litebeam (6 m up). Traffic over it doubled 12-04 evening when square-one (re-aimed) dropped its link to rkt-w.
+      Suspects at the litebeam end: obstruction/icing or local interference; kd0cgn-prt01/02-sq run 40 MHz on 5885
+      (5865-5905, overlaps 5895-5905), first seen 2026-12-02, location unknown. Ask kf0jcl for the litebeam's
+      noise floor / a look at the dish; ask kd0cgn where the prt link is.
+- [ ] Why the monitor reaches COL over that hop: Babel picks the lowest total cost from kd0cgn-prox. Via kf0jcl-qth
+      tunnel 206 + DtD 96 + RF 512 = ~814; via the EOC VM / EOC->MMC / MMC->COL backbone ~1025; via the
+      kd0cgn-prox <-> w0gq-mmc-ac2 tunnel 1000+ (mmc-ac2 reports rxcost 1000 on it, everyone else 206). Babel's cost
+      counts lost hellos, not data retries, so a link losing 40% of data still looks cheap. Fix options (owners'
+      OK needed): find out why the mmc-ac2 tunnel costs 1000 (tunnel weight set? hello loss?), or raise the
+      litebeam link cost until it is fixed.
 - [ ] Fix n9pno-dstar's longitude: 90.62 should be -90.62.
 - [ ] Check w0gq-mmc-rkt-o13 and w0gq-eoc-rkt-o13 (omnis hearing nothing): channel and SSID.
 - [ ] Afterwards: check RF Stats for an rkt-n ↔ rkt-s link or clients linked to the opposite
