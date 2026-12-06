@@ -4,8 +4,9 @@ User accounts, one per node-owner callsign (Account page, /account).
 Every callsign that starts a node name (`kf9mt-home-litebeam` -> `kf9mt`) gets
 a user automatically (sync_from_nodes, after each committed scan and at
 start); the user id is the callsign, lower case. A new user has no password,
-so it can't log in until an admin sets one (Account page, admin section);
-then the user can change it. Admins can also add users that own no node.
+so it can't log in until an admin sets one (Account page, admin section) or
+sends them a one-time setup link (create_setup_link: /setup/<token>, valid
+SETUP_DAYS, used once; only its SHA-256 is stored); then the user can change it. Admins can also add users that own no node.
 
 A user can log in with callsign + password to configure their own alerts
 (user_alerts.py: e-mail / ntfy destination, which services alert them, the
@@ -18,9 +19,11 @@ unless show_name is on (the user or an admin turns it on): then shown_name()
 gives it to the node page, next to the callsign's QRZ lookup. Passwords are salted hashes.
 """
 
+import hashlib
 import json
 import re
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -31,6 +34,7 @@ CALLSIGN_RE = re.compile(r'^[a-z]{1,2}\d{1,2}[a-z]{1,4}$')
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 TOPIC_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 MIN_PASSWORD = 8
+SETUP_DAYS = 14
 SEVERITIES = ('info', 'warning', 'critical')
 # Infrastructure-team alert groups (user_alerts.INFRA_GROUPS); defaults for a new member.
 DEFAULT_INFRA_GROUPS = ['nodes', 'links', 'services']
@@ -66,6 +70,9 @@ def ensure_tables():
         if 'show_name' not in cols:
             # Opt-in: a name stays private until the user (or an admin) chooses to show it.
             conn.execute('ALTER TABLE users ADD COLUMN show_name INTEGER NOT NULL DEFAULT 0')
+        for col in ('setup_token_hash TEXT', 'setup_created DATETIME', 'setup_expires DATETIME'):
+            if col.split()[0] not in cols:
+                conn.execute(f'ALTER TABLE users ADD COLUMN {col}')
     _tables_ready = True
 
 
@@ -110,8 +117,69 @@ def _public(r, nodes=None, private=False):
         u.update({'name': r['name'] or '', 'show_name': bool(r['show_name']), 'email': r['email'] or '', 'ntfy_topic': r['ntfy_topic'] or '',
                   'alerts_enabled': bool(r['alerts_enabled']), 'infra_groups': groups,
                   'infra_min_severity': r['infra_min_severity'] or 'warning',
-                  'created_at': r['created_at'], 'last_login': r['last_login']})
+                  'created_at': r['created_at'], 'last_login': r['last_login'],
+                  'setup_created': r['setup_created'] if _setup_live(r) else None,
+                  'setup_expires': r['setup_expires'] if _setup_live(r) else None})
     return u
+
+
+def _setup_live(r):
+    try:
+        return bool(r['setup_token_hash']) and (r['setup_expires'] or '') > _now()
+    except (IndexError, KeyError):
+        return False
+
+
+def _token_hash(token):
+    return hashlib.sha256(str(token or '').encode()).hexdigest()
+
+
+def create_setup_link(callsign):
+    """Admin: a new one-time setup token for this user (replaces any earlier
+    one). Returns (token, expires, error); the token itself is never stored."""
+    ensure_tables()
+    cs = (callsign or '').lower()
+    token = secrets.token_urlsafe(24)
+    now = datetime.now()
+    expires = (now + timedelta(days=SETUP_DAYS)).strftime(TS_FMT)
+    with database.get_connection() as conn:
+        n = conn.execute('UPDATE users SET setup_token_hash = ?, setup_created = ?, setup_expires = ? WHERE callsign = ?',
+                         (_token_hash(token), now.strftime(TS_FMT), expires, cs)).rowcount
+    return (token, expires, None) if n else (None, None, 'No such user')
+
+
+def cancel_setup_link(callsign):
+    ensure_tables()
+    with database.get_connection() as conn:
+        conn.execute('UPDATE users SET setup_token_hash = NULL, setup_created = NULL, setup_expires = NULL '
+                     'WHERE callsign = ?', ((callsign or '').lower(),))
+
+
+def setup_user(token):
+    """The callsign a live setup token belongs to, else None."""
+    if not token:
+        return None
+    ensure_tables()
+    with database.get_connection() as conn:
+        r = conn.execute('SELECT callsign, setup_expires FROM users WHERE setup_token_hash = ?',
+                         (_token_hash(token),)).fetchone()
+    return r[0] if r and (r[1] or '') > _now() else None
+
+
+def use_setup_link(token, new):
+    """Set the password from a setup link; the link then stops working.
+    Returns (callsign, error)."""
+    cs = setup_user(token)
+    if not cs:
+        return None, 'This setup link has expired or was already used. Ask an admin for a new one.'
+    new = str(new or '')
+    if len(new) < MIN_PASSWORD:
+        return None, f'Use at least {MIN_PASSWORD} characters.'
+    with database.get_connection() as conn:
+        conn.execute('UPDATE users SET password_hash = ?, setup_token_hash = NULL, setup_created = NULL, '
+                     'setup_expires = NULL, updated_at = ? WHERE callsign = ?',
+                     (generate_password_hash(new), _now(), cs))
+    return cs, None
 
 
 def _nodes_by_callsign(conn):
@@ -180,7 +248,7 @@ def check_password(callsign, password):
     if not r:
         return False, 'Unknown callsign or wrong password.'
     if not r[0]:
-        return False, 'No password is set for this callsign yet; ask an admin to set one.'
+        return False, 'No password is set for this callsign yet; ask an admin for a setup link.'
     if not check_password_hash(r[0], str(password or '')):
         return False, 'Unknown callsign or wrong password.'
     with database.get_connection() as conn:

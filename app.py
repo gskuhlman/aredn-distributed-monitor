@@ -1218,6 +1218,41 @@ def api_user_password(callsign):
     return (jsonify({'ok': True}) if ok else jsonify({'error': error})), (200 if ok else 400)
 
 
+@app.route('/api/users/<callsign>/setup-link', methods=['POST', 'DELETE'])
+def api_user_setup_link(callsign):
+    """Admin: create (POST) or cancel (DELETE) a user's one-time password setup link."""
+    if not auth.is_admin():
+        return _need_admin()
+    if request.method == 'DELETE':
+        users.cancel_setup_link(callsign)
+        return jsonify({'ok': True})
+    token, expires, error = users.create_setup_link(callsign)
+    if error:
+        return jsonify({'error': error}), 400
+    cfg = notify.get_config() or {}
+    base = ((cfg.get('escalation') or {}).get('ack_base_url') or '').rstrip('/') or request.host_url.rstrip('/')
+    return jsonify({'url': f'{base}/setup/{token}', 'expires': expires})
+
+
+@app.route('/setup/<token>', methods=['GET', 'POST'])
+def setup_page(token):
+    """One-time password setup from a link an admin sent (users.create_setup_link).
+    Outside /api/, so the token, not a login, is the credential."""
+    cs = users.setup_user(token)
+    error = None
+    if request.method == 'POST' and cs:
+        new, again = request.form.get('password') or '', request.form.get('again') or ''
+        if new != again:
+            error = 'The two passwords differ.'
+        else:
+            done, error = users.use_setup_link(token, new)
+            if done:
+                auth.login(new, done)        # logged in straight away
+                return render_template('setup.html', callsign=done, done=True)
+    return render_template('setup.html', callsign=cs, error=error, done=False,
+                           min_len=users.MIN_PASSWORD), (200 if cs else 404)
+
+
 @app.route('/api/service-alerts', methods=['GET', 'POST'])
 def api_service_alerts():
     """GET ?node=: who each of the node's services alerts. POST {node, service,

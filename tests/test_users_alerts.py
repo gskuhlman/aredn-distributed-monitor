@@ -186,3 +186,54 @@ def test_owner_and_name(owners):
     u, err = users.update('kf9mt', {'name': '  Rickie   Sexton '})
     assert err is None and u['name'] == 'Rickie Sexton'
     assert any(p.match('/api/services/mute') for p in auth.USER_PATHS)
+
+
+def test_setup_link_once_expiry_and_replace(owners):
+    token, expires, err = users.create_setup_link('kf9mt')
+    assert token and not err and expires > users._now()
+    with database.get_connection() as conn:
+        stored = conn.execute("SELECT setup_token_hash FROM users WHERE callsign='kf9mt'").fetchone()[0]
+    assert stored != token and len(stored) == 64            # only the hash is kept
+    u = next(x for x in users.list_users(private=True) if x['callsign'] == 'kf9mt')
+    assert u['setup_expires'] == expires and not u['has_password']
+    assert users.setup_user(token) == 'kf9mt' and users.setup_user('nope') is None
+    # A new link replaces the old one.
+    token2, _, _ = users.create_setup_link('KF9MT')
+    assert users.setup_user(token) is None and users.setup_user(token2) == 'kf9mt'
+    assert users.use_setup_link(token2, 'short') == (None, 'Use at least 8 characters.')
+    assert users.use_setup_link(token2, 'correct horse') == ('kf9mt', None)
+    assert users.check_password('kf9mt', 'correct horse') == (True, None)
+    cs, err = users.use_setup_link(token2, 'another one')         # used once only
+    assert cs is None and 'expired or was already used' in err
+    assert users.create_setup_link('nobody1') == (None, None, 'No such user')
+
+
+def test_setup_link_expires_and_cancel(owners):
+    token, _, _ = users.create_setup_link('w0gq')
+    with database.get_connection() as conn:
+        conn.execute("UPDATE users SET setup_expires = '2000-01-01 00:00:00' WHERE callsign = 'w0gq'")
+    assert users.setup_user(token) is None
+    assert next(x for x in users.list_users(private=True) if x['callsign'] == 'w0gq')['setup_expires'] is None
+    token, _, _ = users.create_setup_link('w0gq')
+    users.cancel_setup_link('w0gq')
+    assert users.setup_user(token) is None
+
+
+def test_setup_page_end_to_end(owners):
+    import app as app_module
+    auth.set_password('admin password')
+    auth._failures.clear()
+    c = app_module.app.test_client()
+    assert c.post('/api/users/kf9mt/setup-link').status_code == 401            # admins only
+    assert c.post('/api/auth/login', json={'password': 'admin password'}).status_code == 200
+    d = c.post('/api/users/kf9mt/setup-link').get_json()
+    token = d['url'].rsplit('/setup/', 1)[1]
+    owner = app_module.app.test_client()
+    assert b'KF9MT' in owner.get(f'/setup/{token}').data
+    r = owner.post(f'/setup/{token}', data={'password': 'correct horse', 'again': 'different one'})
+    assert b'differ' in r.data and users.setup_user(token) == 'kf9mt'
+    r = owner.post(f'/setup/{token}', data={'password': 'correct horse', 'again': 'correct horse'})
+    assert b'Password set' in r.data
+    assert owner.post('/api/selftest/w0gq-col-rkt-s').status_code == 403          # logged in as kf9mt, not admin
+    assert owner.get(f'/setup/{token}').status_code == 404                       # used
+    auth._failures.clear()

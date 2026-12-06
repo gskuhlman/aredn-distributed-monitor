@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <title>Set your password - AREDN Network Monitor</title>
+    <style>
+        :root { --bg: #f4f6f8; --card: #fff; --text: #1d2733; --muted: #5d6b7a; --line: #d6dde4; --ok: #1e8449; --crit: #c0392b; --accent: #2471a3; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #11161c; --card: #1b232c; --text: #e3e9ef; --muted: #98a6b4; --line: #2c3742; --ok: #52be80; --crit: #ec7063; --accent: #5dade2; } }
+        body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+        main { max-width: 480px; margin: 0 auto; padding: 24px 16px; }
+        .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+        h1 { font-size: 1.2rem; margin: 0 0 12px; }
+        .meta { color: var(--muted); font-size: .9rem; }
+        label { display: block; margin: 12px 0 4px; font-size: .9rem; color: var(--muted); }
+        input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 1rem; }
+        button { margin-top: 16px; width: 100%; padding: 12px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer; }
+        .error { color: var(--crit); margin-top: 12px; }
+        .done { color: var(--ok); font-weight: 600; }
+        a { color: var(--accent); }
+    </style>
+</head>
+<body>
+<main>
+    <div class="card">
+    {% if done %}
+        <h1>Password set</h1>
+        <p class="done">{{ callsign | upper }}, you are logged in.</p>
+        <p class="meta">From now on log in on the <a href="/account">Account page</a> with your callsign and this
+            password. There you can also change it and set up your alerts. On your nodes' pages you can run the self-test.</p>
+    {% elif callsign %}
+        <h1>Set your password</h1>
+        <p class="meta">Account <strong>{{ callsign | upper }}</strong> on the AREDN Network Monitor. This link works once.</p>
+        <form method="post" autocomplete="on">
+            <input type="text" name="username" value="{{ callsign }}" autocomplete="username" hidden>
+            <label for="pw">New password ({{ min_len }}+ characters)</label>
+            <input id="pw" type="password" name="password" minlength="{{ min_len }}" autocomplete="new-password" required autofocus>
+            <label for="pw2">Again</label>
+            <input id="pw2" type="password" name="again" minlength="{{ min_len }}" autocomplete="new-password" required>
+            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            <button type="submit">Set password</button>
+        </form>
+    {% else %}
+        <h1>Link not valid</h1>
+        <p class="meta">This setup link has expired or was already used. Ask an admin of the monitor for a new one,
+            or log in on the <a href="/account">Account page</a> if you already set your password.</p>
+    {% endif %}
+    </div>
+</main>
+</body>
+</html>

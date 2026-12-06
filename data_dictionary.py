@@ -328,7 +328,9 @@ TABLES = {
     'users': ('Records', 'One user per node-owner callsign.', {
         'callsign': 'lower case; matches the first part of node names', 'name': 'operator name',
         'show_name': '1 = name shown on node pages', 'password_hash': 'SENSITIVE', 'email': 'SENSITIVE',
-        'ntfy_topic': 'SENSITIVE', 'is_admin': '1 = admin', 'infra_team': '1 = gets infrastructure alerts'}),
+        'ntfy_topic': 'SENSITIVE', 'is_admin': '1 = admin', 'infra_team': '1 = gets infrastructure alerts',
+        'setup_token_hash': 'SENSITIVE: SHA-256 of the one-time password setup link token',
+        'setup_created': 'when the setup link was made', 'setup_expires': 'when it stops working'}),
     'analyst_notes': ('Records', 'Admin-written notes about this mesh (sites, timeline, how to read the data, known findings); '
                       'the newest row is current and is printed in _readme as "About this mesh".', {
         'text': 'Markdown', 'author': 'who saved it', 'saved_at': 'when'}),

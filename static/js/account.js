@@ -191,7 +191,10 @@ const Account = {
                 <td title="${this.esc(u.nodes.join(', '))}">${u.nodes.length || '<small>none</small>'}</td>
                 <td class="acct-pw-cell">${u.has_password ? '<span class="svc-alerts svc-alerts-on">set</span>' : '<span class="svc-alerts svc-alerts-ignored">none</span>'}
                     <button class="btn btn-small btn-secondary" data-act="pw" data-cs="${this.esc(u.callsign)}">${u.has_password ? 'Reset' : 'Set'}</button>
-                    ${u.has_password ? `<button class="btn btn-small btn-secondary" data-act="pw-clear" data-cs="${this.esc(u.callsign)}" title="The user can no longer log in">Remove</button>` : ''}</td>
+                    ${u.has_password ? `<button class="btn btn-small btn-secondary" data-act="pw-clear" data-cs="${this.esc(u.callsign)}" title="The user can no longer log in">Remove</button>` : ''}
+                    <button class="btn btn-small btn-secondary" data-act="setup" data-cs="${this.esc(u.callsign)}" title="A one-time link you send the user; they choose their own password with it">${u.setup_expires ? 'New setup link' : 'Setup link'}</button>
+                    ${u.setup_expires ? `<div class="acct-setup-state"><small>link sent ${this.esc((u.setup_created || '').slice(0, 10))}, unused, expires ${this.esc(u.setup_expires.slice(0, 10))}</small>
+                        <button class="btn btn-small btn-secondary" data-act="setup-cancel" data-cs="${this.esc(u.callsign)}">Cancel link</button></div>` : ''}</td>
                 <td><input type="checkbox" data-flag="is_admin" data-cs="${this.esc(u.callsign)}"${u.is_admin ? ' checked' : ''} aria-label="Admin"></td>
                 <td><input type="checkbox" data-flag="infra_team" data-cs="${this.esc(u.callsign)}"${u.infra_team ? ' checked' : ''} aria-label="Infrastructure team"></td>
                 <td><small>${[u.email ? 'e-mail' : '', u.ntfy_topic ? 'ntfy' : ''].filter(Boolean).join(', ') || 'nothing set'}${u.alerts_enabled ? '' : ' (off)'}</small></td>
@@ -224,8 +227,48 @@ const Account = {
         } catch (e) { msg.textContent = e.message; }
     },
 
+    async setupLink(cs, btn) {
+        const msg = document.getElementById('adm-msg');
+        const cell = btn.closest('td');
+        btn.disabled = true;
+        try {
+            const d = await this.json(`/api/users/${encodeURIComponent(cs)}/setup-link`, 'POST');
+            const u = this.users.find(x => x.callsign === cs);
+            if (u) { u.setup_expires = d.expires; u.setup_created = new Date().toISOString().slice(0, 10); }
+            cell.innerHTML = `<div class="acct-setup-link"><small>Send this to ${this.esc(cs.toUpperCase())} (works once, until ${this.esc(d.expires.slice(0, 10))};
+                    any earlier link for them stops working):</small>
+                <input class="form-input" readonly value="${this.esc(d.url)}" aria-label="Setup link for ${this.esc(cs.toUpperCase())}">
+                <button type="button" class="btn btn-small btn-primary" data-copy>Copy</button>
+                <button type="button" class="btn btn-small btn-secondary" data-done>Done</button></div>`;
+            const input = cell.querySelector('input');
+            input.focus();
+            input.select();
+            cell.querySelector('[data-copy]').addEventListener('click', async (e) => {
+                input.select();
+                let ok = false;
+                try { await navigator.clipboard.writeText(input.value); ok = true; } catch (_) { ok = document.execCommand && document.execCommand('copy'); }
+                e.target.textContent = ok ? 'Copied' : 'Select and copy';
+            });
+            cell.querySelector('[data-done]').addEventListener('click', () => this.drawUsers());
+            msg.textContent = `Setup link made for ${cs.toUpperCase()}.`;
+        } catch (e) {
+            btn.disabled = false;
+            msg.textContent = `${cs.toUpperCase()}: ${e.message}`;
+        }
+    },
+
     userAction(act, cs, btn) {
         const msg = document.getElementById('adm-msg');
+        if (act === 'setup') {
+            this.setupLink(cs, btn);
+            return;
+        }
+        if (act === 'setup-cancel') {
+            this.json(`/api/users/${encodeURIComponent(cs)}/setup-link`, 'DELETE')
+                .then(() => { msg.textContent = `${cs.toUpperCase()}: setup link cancelled.`; this.loadUsers(); })
+                .catch(e => { msg.textContent = e.message; });
+            return;
+        }
         if (act === 'pw') {
             // Inline password box (no browser dialog).
             const cell = btn.closest('td');

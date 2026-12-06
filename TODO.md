@@ -16,7 +16,8 @@ Loose ends to pick up:
 - [ ] The radio work section below still says "Diagnostics → Maintenance"; check where maintenance
       windows live now and fix the wording.
 - [ ] E-mail From address is aredn-monitor@eiedn-app1.local.mesh; change it if a real domain is wanted.
-- [ ] Set user passwords on /account (the user does this).
+- [ ] Roll out user logins (the user does this): on /account (admin) press "Setup link" for a callsign and send
+      the link; the owner picks their own password (once, 14 days). Added 2026-12-06.
 - [ ] Open the node page self-test and cable ping chart in a browser (logged in) and check them.
 - [x] Self-test login (2026-12-06, the user's call): stays behind the login. Owners log in with their callsign
       and test (and run the hop-loss check on) their own nodes; admins test any node (auth.node_denied).

@@ -23,7 +23,7 @@
             <section class="node-page-section" id="acct-login" hidden>
                 <h2>Log in</h2>
                 <p class="form-hint">Every node owner has an account: the user id is your callsign. A new account has no
-                    password, so ask an admin to set one; then you can change it here and set up your alerts.</p>
+                    password: an admin sends you a one-time setup link (or sets a password for you); then you can change it here and set up your alerts.</p>
                 <form id="acct-login-form" class="mh-controls" autocomplete="on">
                     <input id="acct-cs" class="form-input" placeholder="Callsign" autocomplete="username" required>
                     <input id="acct-pw" type="password" class="form-input" placeholder="Password" autocomplete="current-password" required>
@@ -67,7 +67,8 @@
             <!-- Admin: users -->
             <section class="node-page-section" id="acct-admin" hidden>
                 <h2>Users <small class="form-hint">one per node callsign, created automatically</small></h2>
-                <p class="form-hint">Set a password so a user can log in. <b>Admin</b> gives the same powers as the admin
+                <p class="form-hint">To let a user in, make a <b>Setup link</b> and send it to them: they open it and choose their
+                    own password (the link works once, for 14 days; a new link replaces the old one). Or set a password for them. <b>Admin</b> gives the same powers as the admin
                     password. <b>Infra team</b> users get alerts for infrastructure nodes (each picks which kinds).</p>
                 <div class="mh-controls">
                     <input id="adm-filter" class="form-input" placeholder="Filter callsigns or names">

@@ -3214,3 +3214,7 @@ tr.site-down td { opacity: 0.65; }
 #node-babel .st-table td:first-child { width: auto; white-space: nowrap; }
 #node-babel tr.babel-monitor-path td { background: var(--bg-tertiary, rgba(127, 127, 127, 0.08)); }
 #node-babel h3 { margin: 12px 0 6px; font-size: 1em; }
+
+/* Account page: one-time setup links */
+.acct-setup-link input { width: 100%; min-width: 22em; margin: 4px 0; font-family: monospace; font-size: .85em; }
+.acct-setup-state { margin-top: 4px; }
