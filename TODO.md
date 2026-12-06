@@ -32,7 +32,7 @@ Loose ends to pick up:
 - [x] Self-test login (2026-12-06, the user's call): stays behind the login. Owners log in with their callsign
       and test (and run the hop-loss check on) their own nodes; admins test any node (auth.node_denied).
 
-Open items, by group: features #59, #61, #90, #91, #49;
+Open items, by group: features on hold (2026-12-06, low return for now) #59, #61, #90, #91, #49;
 need others or field work #47, #75, #84, #93; plus the pending radio work at the bottom.
 
 ## Top picks
@@ -194,7 +194,7 @@ arrive as many separate events.
       aggregates (median/p10/p90 SNR, LQ, counters) for the rest of the retention, so the database
       stops growing ~15 MB/day and old Reports windows load faster.
       *Built with 30 days of raw scan samples (`LINK_HISTORY_RAW_DAYS`), then hourly rollups kept 400 days (rollup.py).*
-- [ ] 49. **Second collector kit.** A setup page and script for another PC: `COLLECTOR_ID`,
+- [ ] 49. *(On hold 2026-12-06: not enough return for now.)* **Second collector kit.** A setup page and script for another PC: `COLLECTOR_ID`,
       `COUCH_URL`, CouchDB replication check, clock skew check, and a "collectors agree?" view, so
       distributed status (#44) can say LOCALLY_UNREACHABLE / PARTITIONED / DOWN_CONFIRMED for real.
 - [x] 50. **Audit log.** Who did what and when: deletes, excludes, maintenance, rollouts,
@@ -228,13 +228,13 @@ arrive as many separate events.
 
 ### For the club
 
-- [ ] 59. **"Can I reach the mesh from here?"** Enter an address or click the map: nearest sites in
+- [ ] 59. *(On hold 2026-12-06: not enough return for now.)* **"Can I reach the mesh from here?"** Enter an address or click the map: nearest sites in
       view, predicted signal per sector from the link budget and terrain, suggested antenna and
       aim bearing. For new members.
 - [x] 60. **Served-agency status board.** Big tiles for the EOC, hospital and other served
       agencies: their nodes and services, path health to them, uptime this month. For use during
       an activation.
-- [ ] 61. **Prometheus / Grafana export.** Read-only `/metrics` (node up, link SNR/LQ, noise, scan
+- [ ] 61. *(On hold 2026-12-06: not enough return for now.)* **Prometheus / Grafana export.** Read-only `/metrics` (node up, link SNR/LQ, noise, scan
       duration) with an optional token, for anyone who already runs Grafana.
 - [x] 62. **Global search.** One box in the header for node, site, MAC, IP, callsign or service
       that jumps to the right page.
@@ -352,8 +352,8 @@ attached devices), Link Health map, Log Viewer (syslog), Incidents, Changes, Ali
       dependency lines: "25 nodes, 32 services depend on this tunnel".
 - [x] 89. **Live insight ticker.** A scrolling line of the newest findings (high loss, low SNR
       unchanged for 1 h, tunnel degraded, dependencies) for the Status page or wall (#77).
-- [ ] 90. **Weather radar overlay on the map** (RainViewer tiles) to set beside rain fade (#weather).
-- [ ] 91. **Quick iperf3 box** on the home page: pick two nodes, TCP/UDP, Run test, last result
+- [ ] 90. *(On hold 2026-12-06: not enough return for now.)* **Weather radar overlay on the map** (RainViewer tiles) to set beside rain fade (#weather).
+- [ ] 91. *(On hold 2026-12-06: not enough return for now.)* **Quick iperf3 box** on the home page: pick two nodes, TCP/UDP, Run test, last result
       and history (we have iPerf in Links; this is just faster to reach).
 - [x] 92. **Our SSH collector in their syslog.** NM5PB's log viewer (all W0GQ nodes already send
       syslog to nm5pb-lin01, 10.246.137.98:514) shows this PC (10.42.92.116) logging in to every
