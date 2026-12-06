@@ -3,18 +3,24 @@ Service checks (Diagnostics tab "Service Checks"): probe the services nodes
 advertise (web pages, PBX/phones, cameras, Winlink, chat) and alert when one
 stops answering while its node is still up.
 
-Every SERVICE_CHECK_INTERVAL_MINUTES (own APScheduler job, gated by
-gateway.py: skipped when the starting node is unreachable) each advertised
-service with a probe-able link is checked:
+The job ticks every minute (gated by gateway.py: skipped when the starting
+node is unreachable) and probes each advertised service whose interval has
+passed: its own interval (`service_check_settings`, default
+SERVICE_CHECK_INTERVAL_MINUTES), or its retry interval while it is failing
+(default SERVICE_CHECK_RETRY_MINUTES), so an outage is confirmed sooner:
   http(s)://host:port/path   GET without following redirects; any answer
-                              below 400 (or 401/403: up, needs a login) is up;
+                              below 400 (or 401/403: up, needs a login) is up.
+                              Per service (TODO #95): expected status codes
+                              ("200", "200,301", "2xx", "200-299"), a keyword
+                              that must be on the page (or must not be; case
+                              ignored, first 1 MB read), follow redirects;
   sip/telnet/winlink/...      TCP connect to host:port;
   /a/redirect?... links       point outside the mesh: not probed (external);
   no link / udp (ntp)         not probed.
 Mesh hostnames without a dot get `.local.mesh`; when the name doesn't
 resolve, the service's advertised IP is tried.
 
-A service alarm needs SERVICE_CHECK_FAILS failed checks in a row while its
+A service alarm needs its `fails` setting (default SERVICE_CHECK_FAILS) failed checks in a row while its
 node answered the scanner (is_active, seen within two poll intervals); a node
 that is down is the scanner's alarm, not a service's. Events on transitions:
 `service_down` (warning), `service_restored` (info); covered maintenance
@@ -116,6 +122,23 @@ def ensure_tables():
                 PRIMARY KEY (node_name, service_name)
             )
         ''')
+        # Per-service check settings (TODO #95, #96); NULL = the default.
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS service_check_settings (
+                node_name TEXT NOT NULL,
+                service_name TEXT NOT NULL,
+                interval_minutes INTEGER,
+                retry_minutes INTEGER,
+                fails INTEGER,
+                expect_status TEXT,
+                keyword TEXT,
+                keyword_absent INTEGER NOT NULL DEFAULT 0,
+                follow_redirects INTEGER NOT NULL DEFAULT 0,
+                updated_at DATETIME,
+                updated_by TEXT,
+                PRIMARY KEY (node_name, service_name)
+            )
+        ''')
     _tables_ready = True
 
 
@@ -193,6 +216,143 @@ def clear_mute(node, service):
     return bool(cur.rowcount)
 
 
+SETTING_FIELDS = ('interval_minutes', 'retry_minutes', 'fails', 'expect_status', 'keyword', 'keyword_absent',
+                  'follow_redirects')
+MAX_INTERVAL = 1440
+MAX_FAILS = 10
+KEYWORD_MAX = 200
+BODY_MAX = 1024 * 1024        # bytes of a page read for a keyword
+DUE_SLACK_S = 30              # a check due within this many seconds runs now (the job ticks every minute)
+
+
+def defaults():
+    return {'interval_minutes': int(config.SERVICE_CHECK_INTERVAL_MINUTES),
+            'retry_minutes': min(int(config.SERVICE_CHECK_RETRY_MINUTES), int(config.SERVICE_CHECK_INTERVAL_MINUTES)),
+            'fails': int(config.SERVICE_CHECK_FAILS), 'expect_status': None, 'keyword': None,
+            'keyword_absent': False, 'follow_redirects': False}
+
+
+def all_settings(conn):
+    """{(node, service): stored row} (only services with settings)."""
+    return {(r['node_name'], r['service_name']): dict(r) for r in conn.execute('SELECT * FROM service_check_settings')}
+
+
+def effective(stored):
+    """Defaults overlaid with one service's stored settings (None = default)."""
+    out = defaults()
+    for k in SETTING_FIELDS:
+        v = (stored or {}).get(k)
+        if v is not None and v != '':
+            out[k] = bool(v) if k in ('keyword_absent', 'follow_redirects') else v
+    if (stored or {}).get('retry_minutes') is None:
+        out['retry_minutes'] = min(out['retry_minutes'], out['interval_minutes'])
+    out['custom'] = any((stored or {}).get(k) not in (None, '', 0) for k in SETTING_FIELDS)
+    return out
+
+
+def parse_status(text):
+    """'200', '200,301', '2xx', '200-299' -> list of (low, high), or raises ValueError."""
+    out = []
+    for part in str(text or '').replace(' ', '').split(','):
+        if not part:
+            continue
+        m = re.fullmatch(r'([1-5])xx', part, re.I)
+        if m:
+            out.append((int(m.group(1)) * 100, int(m.group(1)) * 100 + 99))
+            continue
+        m = re.fullmatch(r'(\d{3})(?:-(\d{3}))?', part)
+        if not m:
+            raise ValueError(f'"{part}" is not a status code (use e.g. 200, 200,301, 2xx or 200-299)')
+        lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+        if not (100 <= lo <= hi <= 599):
+            raise ValueError(f'"{part}" is not a status code range between 100 and 599')
+        out.append((lo, hi))
+    return out
+
+
+def status_ok(code, expect):
+    """Default (no expectation): below 400, or 401/403 (up, needs a login)."""
+    if not expect:
+        return code < 400 or code in (401, 403)
+    return any(lo <= code <= hi for lo, hi in parse_status(expect))
+
+
+def set_settings(node, service, values, by=None, now=None):
+    """Store one service's settings ({field: value or None for the default}).
+    Returns (effective settings, error)."""
+    ensure_tables()
+    node, service = (node or '').strip(), (service or '').strip()
+    if not node or not service:
+        return None, 'node and service are required'
+    row = {}
+    for k in ('interval_minutes', 'retry_minutes', 'fails'):
+        v = values.get(k)
+        if v in (None, ''):
+            row[k] = None
+            continue
+        try:
+            v = int(v)
+        except (TypeError, ValueError):
+            return None, f'{k.replace("_", " ")} must be a whole number'
+        hi = MAX_FAILS if k == 'fails' else MAX_INTERVAL
+        if not 1 <= v <= hi:
+            return None, f'{k.replace("_", " ")} must be 1 to {hi}'
+        row[k] = v
+    interval = row['interval_minutes'] or int(config.SERVICE_CHECK_INTERVAL_MINUTES)
+    if row['retry_minutes'] and row['retry_minutes'] > interval:
+        return None, f'retry interval must not be longer than the check interval ({interval} min)'
+    expect = (values.get('expect_status') or '').strip() or None
+    if expect:
+        try:
+            parse_status(expect)
+        except ValueError as exc:
+            return None, str(exc)
+    row['expect_status'] = expect
+    kw = (values.get('keyword') or '').strip() or None
+    if kw and len(kw) > KEYWORD_MAX:
+        return None, f'keyword is longer than {KEYWORD_MAX} characters'
+    row['keyword'] = kw
+    row['keyword_absent'] = 1 if kw and values.get('keyword_absent') else 0
+    row['follow_redirects'] = 1 if values.get('follow_redirects') else 0
+    with database.get_connection() as conn:
+        if not any(row[k] for k in SETTING_FIELDS):
+            conn.execute('DELETE FROM service_check_settings WHERE node_name = ? AND service_name = ?', (node, service))
+        else:
+            conn.execute('''INSERT OR REPLACE INTO service_check_settings (node_name, service_name, interval_minutes,
+                                retry_minutes, fails, expect_status, keyword, keyword_absent, follow_redirects,
+                                updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                         (node, service, row['interval_minutes'], row['retry_minutes'], row['fails'],
+                          row['expect_status'], row['keyword'], row['keyword_absent'], row['follow_redirects'],
+                          (now or datetime.now()).strftime(TS_FMT), by))
+        # New rules: count afresh.
+        conn.execute('''UPDATE service_checks SET fail_count = 0 WHERE node_name = ? AND service_name = ?
+                        AND alarm = 0''', (node, service))
+    return effective(row), None
+
+
+def get_settings(node, service):
+    ensure_tables()
+    with database.get_connection() as conn:
+        r = conn.execute('SELECT * FROM service_check_settings WHERE node_name = ? AND service_name = ?',
+                         (node, service)).fetchone()
+    return {'settings': effective(dict(r) if r else None), 'stored': dict(r) if r else None, 'defaults': defaults()}
+
+
+def due(state, eff, now):
+    """True when a service should be probed now: never checked, or its interval
+    (the retry interval while failing) has passed."""
+    last = (state or {}).get('last_check')
+    if not last:
+        return True
+    try:
+        age = (now - datetime.strptime(last[:19], TS_FMT)).total_seconds()
+    except ValueError:
+        return True
+    failing = (state.get('fail_count') or 0) > 0 or state.get('alarm')
+    minutes = eff['retry_minutes'] if failing else eff['interval_minutes']
+    return age >= minutes * 60 - DUE_SLACK_S
+
+
 def _host(host):
     if not host:
         return host
@@ -229,8 +389,34 @@ def target(service):
     return {'kind': 'tcp', 'host': host, 'port': port}
 
 
-def probe(service):
-    """(ok, error, ms, kind) for one service; never raises."""
+def _body_text(r):
+    data = b''
+    for chunk in r.iter_content(16384):
+        data += chunk
+        if len(data) >= BODY_MAX:
+            break
+    return data[:BODY_MAX].decode(r.encoding or 'utf-8', errors='replace')
+
+
+def judge_http(code, text, eff):
+    """(ok, error) for an HTTP answer under one service's settings (pure)."""
+    expect = eff.get('expect_status')
+    if not status_ok(code, expect):
+        return False, f'HTTP {code}' + (f' (expected {expect})' if expect else '')
+    kw = eff.get('keyword')
+    if kw:
+        found = kw.lower() in (text or '').lower()
+        if eff.get('keyword_absent') and found:
+            return False, f'page contains "{kw}"'
+        if not eff.get('keyword_absent') and not found:
+            return False, f'"{kw}" not on the page'
+    return True, None
+
+
+def probe(service, eff=None):
+    """(ok, error, ms, kind) for one service; never raises. `eff`: its
+    settings (expected status, keyword, follow redirects)."""
+    eff = eff or defaults()
     t = target(service)
     if t['kind'] in ('none', 'external'):
         return None, t['reason'], None, t['kind']
@@ -243,13 +429,15 @@ def probe(service):
         try:
             if t['kind'] == 'http':
                 url = t['url'].replace(_host(t['host']), h, 1)
-                r = requests.get(url, timeout=TIMEOUT, allow_redirects=False, stream=True,
+                r = requests.get(url, timeout=TIMEOUT, allow_redirects=bool(eff.get('follow_redirects')), stream=True,
                                  headers={'User-Agent': 'aredn-monitor service check'})
-                r.close()
+                try:
+                    text = _body_text(r) if eff.get('keyword') else ''
+                finally:
+                    r.close()
                 ms = int((datetime.now() - started).total_seconds() * 1000)
-                if r.status_code < 400 or r.status_code in (401, 403):
-                    return True, None, ms, 'http'
-                return False, f'HTTP {r.status_code}', ms, 'http'
+                ok, err = judge_http(r.status_code, text, eff)
+                return ok, err, ms, 'http'
             with socket.create_connection((h, t['port']), timeout=TIMEOUT):
                 pass
             return True, None, int((datetime.now() - started).total_seconds() * 1000), 'tcp'
@@ -281,25 +469,31 @@ def _node_up(node, now):
     return age <= max(2 * int(config.POLL_INTERVAL or 180), 600)
 
 
-def run(now=None):
-    """Probe every service once. Returns {'events': [...], 'aborted': reason}."""
+def run(now=None, force=False):
+    """Probe every service that is due (all with force). Returns {'events': [...], 'aborted': reason}."""
     ensure_tables()
     now = now or datetime.now()
-    if not gateway.is_reachable():
-        return {'events': [], 'aborted': 'starting node unreachable'}
     with database.get_connection() as conn:
         services = [dict(r) for r in conn.execute('SELECT node_name, name, protocol, link, ip FROM services')]
         nodes = {r['name']: dict(r) for r in conn.execute('SELECT name, is_active, last_seen FROM nodes')}
         states = {(r['node_name'], r['service_name']): dict(r) for r in conn.execute('SELECT * FROM service_checks')}
         conn.execute('DELETE FROM service_mutes WHERE until IS NOT NULL AND until <= ?', (now.strftime(TS_FMT),))
         muted = mutes(conn, now)
+        stored = all_settings(conn)
     advertised = {}
     for s in services:
         advertised.setdefault((s['node_name'], s['name']), s)
     # Ignored services are not probed; their rows stay as they were.
-    seen = {k: s for k, s in advertised.items() if (muted.get(k) or {}).get('mode') != 'ignore'}
+    eff = {k: effective(stored.get(k)) for k in advertised}
+    seen = {k: s for k, s in advertised.items() if (muted.get(k) or {}).get('mode') != 'ignore'
+            and (force or due(states.get(k), eff[k], now))}
+    if not seen:
+        return {'events': [], 'aborted': None, 'checked': 0}
+    # Asked only when something is due (the job ticks every minute).
+    if not gateway.is_reachable():
+        return {'events': [], 'aborted': 'starting node unreachable'}
     with ThreadPoolExecutor(max_workers=12) as pool:
-        results = dict(zip(seen, pool.map(probe, seen.values())))
+        results = dict(zip(seen, pool.map(lambda k: probe(seen[k], eff[k]), seen)))
     now_s = now.strftime(TS_FMT)
     day = now.strftime('%Y-%m-%d')
     events = []
@@ -326,7 +520,7 @@ def run(now=None):
         elif ok is False:
             if node_up:
                 fail_count += 1
-                if not alarm and not silenced and fail_count >= config.SERVICE_CHECK_FAILS:
+                if not alarm and not silenced and fail_count >= eff[key]['fails']:
                     alarm, since = 1, now_s
                     events.append(('service_down', s['node_name'],
                                    f"Service {s['name']} ({s['link']}) not answering: {error}; "
@@ -466,11 +660,13 @@ def report(history=True):
         now = datetime.now()
         muted = mutes(conn, now)
         hist = beats_and_uptime(conn, now) if history else {}
+        stored = all_settings(conn)
     for r in rows:
         h = hist.get((r['node_name'], r['service_name'])) or {}
         r['beats'] = h.get('beats', [])
         r['uptime'] = h.get('uptime', {})
         r['mute'] = muted.get((r['node_name'], r['service_name']))
+        r['settings'] = effective(stored.get((r['node_name'], r['service_name'])))
         r['node_up'] = _node_up({'is_active': r['node_active'], 'last_seen': r['node_last_seen']}, now)
         r['availability_pct'] = round(100.0 * r['oks'] / r['checks'], 1) if r['checks'] else None
         r['state'] = ('alarm' if r['alarm'] else 'down' if r['ok'] == 0 and r['node_up'] else
@@ -488,11 +684,14 @@ def report(history=True):
     return {'services': rows, 'counts': counts, 'last_check': last, 'mutes': mute_list,
             'mute_counts': mute_counts(muted),
             'silence_hours': list(SILENCE_HOURS),
-            'interval_minutes': config.SERVICE_CHECK_INTERVAL_MINUTES, 'enabled': config.SERVICE_CHECK_ENABLED}
+            'interval_minutes': config.SERVICE_CHECK_INTERVAL_MINUTES, 'defaults': defaults(),
+            'enabled': config.SERVICE_CHECK_ENABLED}
 
 
 def install(scheduler, job):
     if not config.SERVICE_CHECK_ENABLED:
         return
-    scheduler.add_job(job, 'interval', minutes=config.SERVICE_CHECK_INTERVAL_MINUTES, id='service_checks',
-                      replace_existing=True, next_run_time=datetime.now() + timedelta(minutes=4))
+    # Ticks every minute; run() probes only the services whose own interval
+    # (or retry interval while failing) has passed.
+    scheduler.add_job(job, 'interval', minutes=1, id='service_checks', replace_existing=True,
+                      next_run_time=datetime.now() + timedelta(minutes=4))

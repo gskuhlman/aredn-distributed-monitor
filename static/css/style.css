@@ -3019,6 +3019,12 @@ tr.site-down td { opacity: 0.65; }
 .svc-alerts-silenced { background: #fdebd0; color: #8a4b08; }
 .svc-alerts-ignored { background: #e5e8e8; color: #4d5656; }
 .svc-actions { white-space: nowrap; }
+.svcset-form { display: flex; flex-direction: column; gap: 8px; padding: 6px 0; }
+.svcset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; align-items: end; }
+.svcset-grid label { display: flex; flex-direction: column; gap: 2px; font-size: .85em; }
+.svcset-grid label.checkbox-label { flex-direction: row; align-items: center; gap: 6px; }
+.svcset-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.svcset-summary { color: var(--text-secondary, #5d6b7a); }
 .svc-silence { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .svc-silence select { width: auto; padding: 2px 4px; }
 .ticker-list a { color: inherit; text-decoration: none; }

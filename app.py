@@ -931,9 +931,9 @@ def api_service_checks():
     return jsonify(service_check.report())
 
 
-def run_service_check_task():
+def run_service_check_task(force=False):
     try:
-        result = service_check.run()
+        result = service_check.run(force=force)
         for event in result['events']:
             socketio.emit('new_event', event)
         if result.get('aborted'):
@@ -988,6 +988,57 @@ def api_service_unmute():
     return jsonify({'removed': service_check.clear_mute(node, service)})
 
 
+@app.route('/api/services/settings')
+def api_service_settings_get():
+    """One service's check settings (effective, stored, defaults)."""
+    node, service = request.args.get('node', ''), request.args.get('service', '')
+    if not node or not service:
+        return _json_error('node and service are required')
+    return jsonify(service_check.get_settings(node, service))
+
+
+@app.route('/api/services/settings', methods=['POST'])
+def api_service_settings_set():
+    """{node, service, interval_minutes?, retry_minutes?, fails?, expect_status?, keyword?,
+    keyword_absent?, follow_redirects?} (empty = default). Admins, or the node owner."""
+    body = request.get_json(silent=True) or {}
+    node = (body.get('node') or '').strip()
+    denied = auth.node_denied(node.lower())
+    if denied:
+        return denied
+    settings, error = service_check.set_settings(node, body.get('service'), body, by=auth.current_callsign())
+    if error:
+        return _json_error(error)
+    return jsonify({'settings': settings})
+
+
+@app.route('/api/services/settings/test', methods=['POST'])
+def api_service_settings_test():
+    """Probe one service now with the given (unsaved) settings; stores nothing."""
+    body = request.get_json(silent=True) or {}
+    node, service = (body.get('node') or '').strip(), (body.get('service') or '').strip()
+    denied = auth.node_denied(node.lower())
+    if denied:
+        return denied
+    with database.get_connection() as conn:
+        row = conn.execute('SELECT node_name, name, protocol, link, ip FROM services WHERE node_name = ? AND name = ?',
+                           (node, service)).fetchone()
+    if not row:
+        return _json_error('no such service', 404)
+    eff = service_check.defaults()
+    for k in ('expect_status', 'keyword'):
+        eff[k] = (body.get(k) or '').strip() or None
+    eff['keyword_absent'] = bool(body.get('keyword_absent'))
+    eff['follow_redirects'] = bool(body.get('follow_redirects'))
+    if eff['expect_status']:
+        try:
+            service_check.parse_status(eff['expect_status'])
+        except ValueError as exc:
+            return _json_error(str(exc))
+    ok, error, ms, kind = service_check.probe(dict(row), eff)
+    return jsonify({'ok': ok, 'error': error, 'ms': ms, 'kind': kind})
+
+
 @app.route('/api/services/history')
 def api_service_history():
     """One service's probes over ?hours (default 24), last beats and 24 h / 30 d / 1 y uptime."""
@@ -1003,7 +1054,7 @@ def api_service_history():
 
 @app.route('/api/services/checks/run', methods=['POST'])
 def api_service_checks_run():
-    result = run_service_check_task()
+    result = run_service_check_task(force=True)
     if result.get('aborted'):
         return jsonify({'error': result['aborted']}), 503
     return jsonify(service_check.report())

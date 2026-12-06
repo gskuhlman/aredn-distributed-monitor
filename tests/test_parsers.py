@@ -80,7 +80,7 @@ def test_hygiene_score():
 def test_hygiene_builtin_antenna_and_desk_height():
     # K0ECW's shack hAP ac2: built-in omni (AREDN reports no antenna), 1 m on a desk.
     n = {'name': 'k0ecw-qth1', 'model': 'MikroTik hAP ac2', 'lat': 41.9, 'lon': -91.6,
-         'firmware_version': '4.26.7.0', 'description': 'Home node, K0ECW', 'rf_status': 'on',
+         'firmware_version': '4.26.7.0', 'description': 'Home node, k0ecw@example.com', 'rf_status': 'on',
          'rf_frequency': '5775', 'antenna_azimuth': None, 'antenna_desc': None, 'antenna_beamwidth': None,
          'antenna_elevation': 0, 'antenna_height': 1, 'is_active': 1,
          'last_seen': datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
@@ -181,3 +181,11 @@ def test_ticker_event_links():
     assert L('call_quality_poor', 'w0aa-a', 'Call quality poor')['href'] == '/nodes/w0aa-a#np-call'
     assert L('login_failed', None, 'Failed login') is None
     assert L('something_new', 'w0aa-a', 'x')['href'] == '/nodes/w0aa-a'
+
+
+def test_hygiene_callsign_alone_is_not_contact():
+    n = {'name': 'k1aa-home', 'description': 'Shack node, K1AA', 'is_active': 1}
+    r = hygiene.score_node(n, (4, 26, 7, 0), datetime.now(), {})
+    c = next(c for c in r['checks'] if c['key'] == 'contact')
+    assert not c['ok']
+    assert 'callsign' not in next(f for f in r['fixes'] if 'reach the owner' in f)

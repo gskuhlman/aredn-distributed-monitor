@@ -11,8 +11,9 @@ Checks (points):
                 previous line 6, very old 0) against the newest release seen
                 (drift.classify_firmware);
   description   node description set (10); a way to reach the owner (5:
-                an e-mail, phone or callsign in the description or in an
-                operator note on the node, notes.py);
+                an e-mail or phone number in the description or in an
+                operator note on the node, notes.py; a callsign doesn't
+                count, it belongs in the node name);
   name          starts with a callsign (5);
   radio         for a node with its radio on: antenna azimuth set unless it
                 is an omni (10), antenna described (5), antenna height set
@@ -33,7 +34,7 @@ import drift
 
 TS_FMT = '%Y-%m-%d %H:%M:%S'
 CALLSIGN = re.compile(r'^[a-z]{1,2}\d[a-z]{1,4}$', re.I)
-CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+|\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\b[a-z]{1,2}\d[a-z]{1,4}\b', re.I)
+CONTACT = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+|\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}', re.I)
 LOCATION_TEXT = {'zero': 'it is 0,0', 'lon_sign': 'the longitude sign is flipped',
                  'lat_sign': 'the latitude sign is flipped',
                  'distance': 'link distances reported by the node disagree with it'}
@@ -112,7 +113,7 @@ def score_node(n, latest, now, bad_location, notes=(), clock=None):
     in_desc = bool(desc and CONTACT.search(desc))
     in_note = any(CONTACT.search(t) for t in notes)
     check('contact', 5, in_desc or in_note,
-          'Add a way to reach the owner (e-mail, phone or callsign): in the node description, '
+          'Add a way to reach the owner (e-mail or phone): in the node description, '
           "or as a note on this node's page here.")
     checks[-1]['source'] = 'description' if in_desc else 'note' if in_note else None
     first = (n.get('name') or '').split('-')[0]

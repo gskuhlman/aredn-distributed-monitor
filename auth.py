@@ -62,6 +62,7 @@ USER_PATHS = [re.compile(p) for p in (
     r'^/api/me(/.*)?$',
     r'^/api/service-alerts$',
     r'^/api/services/mute$',
+    r'^/api/services/settings(/test)?$',   # owners set their own services' checks (node_denied)
     r'^/api/selftest/[^/]+$',     # owners test their own nodes (node_denied)
     r'^/api/hop-loss/[^/]+$',
 )]

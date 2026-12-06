@@ -18,9 +18,10 @@ def svc(mesh, monkeypatch):
                      ('w0aa-pbx', 'PBX', 'tcp', 'sip://w0aa-pbx:5060/', '10.0.0.1'))
     monkeypatch.setattr(gateway, 'is_reachable', lambda: True)
     monkeypatch.setattr(config, 'SERVICE_CHECK_FAILS', 2)
+    monkeypatch.setattr(config, 'SERVICE_CHECK_INTERVAL_MINUTES', 1)
     state = {'ok': False, 'probed': 0}
 
-    def probe(s):
+    def probe(s, eff=None):
         state['probed'] += 1
         return (state['ok'], None if state['ok'] else 'refused', 5, 'tcp')
     monkeypatch.setattr(service_check, 'probe', probe)
@@ -121,7 +122,7 @@ def test_daily_availability_and_weekly_sections(svc, mesh):
     now = datetime.now()
     for ok in (True, True, False, True):
         svc['ok'] = ok
-        service_check.run(now=now)
+        service_check.run(now=now, force=True)
     rows = service_check.availability(now - timedelta(days=7), now + timedelta(minutes=1))
     assert len(rows) == 1 and rows[0]['checks'] == 4 and rows[0]['availability_pct'] == 75.0
     assert rows[0]['avg_ms'] == 5

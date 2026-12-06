@@ -6,10 +6,14 @@ legacy-tunnel nodes that can't be reached, and overnight starting-node outages.
 
 Recommended order: 2, 1, 3, 8, 7, 21.
 
-## Where we left off (2026-12-05)
+## Where we left off (2026-12-06)
 
-Last done: Round 8 (#139–145: self-test history, mesh-wide grid, catalog page, more checks, lossy-hop
-locator, cable link alarm, pending radio work tracker); before that #155 full self-test + cable ping charts.
+Last done (2026-12-06): owners self-test their own nodes (login); node page "Babel Route Costs"; one-time setup
+links for user passwords (/account, admin); alert-ack and setup links use http://w0gsk-ubuntu.local.mesh:5000
+(Notifications > Escalation "ack base URL"; 192.168.10.153 is home-LAN only); weekly report Nodes table (uptime %,
+down min, avg resp, avg load) and RF links table (Q, SNR, rev SNR, ping, jitter, iperf, TX/RX Mbps); hygiene
+"way to reach the owner" no longer counts a callsign (it belongs in the node name); per-service check settings
+(#95, #96). Before that: Round 8 (#139–145) and #155.
 
 Loose ends to pick up:
 - [ ] Try Admin > Download current database once while logged in as admin (gunzip, open in SQLite).
@@ -18,11 +22,16 @@ Loose ends to pick up:
 - [ ] E-mail From address is aredn-monitor@eiedn-app1.local.mesh; change it if a real domain is wanted.
 - [ ] Roll out user logins (the user does this): on /account (admin) press "Setup link" for a callsign and send
       the link; the owner picks their own password (once, 14 days). Added 2026-12-06.
-- [ ] Open the node page self-test and cable ping chart in a browser (logged in) and check them.
+- [ ] Open in a browser (logged in) and check: node page self-test, cable ping chart, Babel Route Costs and
+      Services "Check settings"; /account setup-link buttons and a /setup/<token> page; weekly report tables
+      (Generate now: older reports have no tables).
+- [ ] Five services answer HTTP 404 at their advertised link (2026-12-06): n0ywb-4 WeeWx, ke9fcx-nsm2 OfficePhone
+      and MeshChat, kd9usw-rt Tower Cam #1, n0zjt-qth Weather (2 in alarm). Owners: fix the link, or set an
+      expected status / keyword in Check settings if the service is fine.
 - [x] Self-test login (2026-12-06, the user's call): stays behind the login. Owners log in with their callsign
       and test (and run the hop-loss check on) their own nodes; admins test any node (auth.node_denied).
 
-Open items, by group: service checks #95, #96, #97, #99; features #59, #61, #90, #91, #49;
+Open items, by group: service checks #97, #99; features #59, #61, #90, #91, #49;
 need others or field work #47, #75, #84, #93; plus the pending radio work at the bottom.
 
 ## Top picks
@@ -376,12 +385,17 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       `service_check_daily` (400 days, for 1 y); `GET /api/services/history`; bar + uptime on the node
       page Services table and Status → Service Checks, click for the response-time chart (24 h / 7 d /
       30 d) and the failed checks. Checks while the node was down are grey and not counted.*
-- [ ] 95. **Keyword / status checks for web services.** Per service: expected text on the page (or
+- [x] 95. **Keyword / status checks for web services.** Per service: expected text on the page (or
       absent), expected HTTP status, follow redirects. A page that answers "404" or an error page
       counts as up today unless the status is >= 400 (n0ywb-4-CAM1 returns 404 at its advertised link).
-- [ ] 96. **Per-service check settings.** Interval, failures before alarm, retry interval while
+      *Built 2026-12-06: node page Services "Check settings": expected status ("200", "200,301", "2xx",
+      "200-299"), keyword on / not on the page (case ignored), follow redirects, Test now.*
+- [x] 96. **Per-service check settings.** Interval, failures before alarm, retry interval while
       failing (Kuma checks faster once a monitor fails, so an outage is confirmed sooner).
       Today SERVICE_CHECK_INTERVAL_MINUTES / SERVICE_CHECK_FAILS apply to every service.
+      *Built 2026-12-06: same form; the job ticks every minute and checks what is due; while failing a
+      service is rechecked every 5 min by default (SERVICE_CHECK_RETRY_MINUTES), so the alarm comes 5 min
+      after the first failed check instead of 15. Admins or the node owner.*
 - [ ] 97. **Push (heartbeat) monitors.** A URL a device or script calls every N minutes
       (repeater controller, battery / solar monitor, a backup job, a Pi behind a node); alarm when
       the calls stop. Covers things we can't probe (behind NAT, outbound-only, off-mesh).

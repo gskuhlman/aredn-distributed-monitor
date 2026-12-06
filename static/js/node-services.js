@@ -1,7 +1,8 @@
 /**
  * Node page Services table (service_check.py): each advertised service with
  * its latest check and its alerts, with Silence / Ignore / Enable buttons
- * (mute-controls.js; a login is asked for on click), its last 50 checks and
+ * (mute-controls.js; a login is asked for on click), Check settings
+ * (service-settings.js: interval, retry, failures, status, keyword), its last 50 checks and
  * uptime (service-history.js; click for the response-time chart), and who it alerts
  * (user_alerts.py): the node owner by default. "Alert me" / "Stop alerting
  * me" change your own; an admin adds (+) or removes (x) anyone.
@@ -27,6 +28,7 @@ const NodeServices = {
             this.checks = {};
             this.mutes = {};
             for (const s of d.services || []) if (s.node_name === node) this.checks[s.service_name] = s;
+            this.defaults = d.defaults || null;
             for (const m of d.mutes || []) if (m.node_name === node) this.mutes[m.service_name] = m;
         } catch (e) { /* the table still shows the services */ }
         try {
@@ -92,6 +94,12 @@ const NodeServices = {
     },
 
     checkCell(c) {
+        const set = c && ServiceSettings.summary(c.settings);
+        const extra = set ? `<br><small class="svcset-summary" title="Check settings">${this.esc(set)}</small>` : '';
+        return this.checkState(c) + extra;
+    },
+
+    checkState(c) {
         if (!c) return '<span class="form-hint">not checked</span>';
         if (c.mute?.mode === 'ignore') return '<span class="form-hint">not checked (ignored)</span>';
         if (c.ok == null) {
@@ -116,14 +124,14 @@ const NodeServices = {
         const node = window.NODE_NAME;
         const rows = this.services.map(s => {
             const m = this.mutes[s.name] || null;
-            return `<tr>
+            return `<tr data-link="${this.esc(s.link || '')}">
                 <td>${s.link ? `<a href="${this.esc(s.link)}" target="_blank" rel="noopener">${this.esc(s.name)}</a>` : this.esc(s.name)}</td>
                 <td>${this.esc(s.protocol || 'N/A')}</td>
                 <td>${this.esc(s.ip || 'N/A')}</td>
                 <td>${this.checkCell(this.checks[s.name])}</td>
                 <td>${this.historyCell(s.name)}</td>
                 <td>${MuteControls.label(m)}</td>
-                <td>${MuteControls.buttons(node, s.name, m)}</td>
+                <td>${MuteControls.buttons(node, s.name, m)} ${ServiceSettings.button(node, s.name)}</td>
                 <td>${this.recipCell(s.name)}</td>
             </tr>`;
         }).join('');
@@ -131,6 +139,8 @@ const NodeServices = {
             <tr><th>Service</th><th>Protocol</th><th>IP</th><th>Check</th><th>Last 50 checks · uptime</th><th>Alerts</th><th></th><th>Alerts go to</th></tr>
             ${rows}</table></div>`;
         MuteControls.bind(el, () => this.render());
+        ServiceSettings.defaults = this.defaults;
+        ServiceSettings.bind(el, this.defaults, () => this.render());
         ServiceHistory.bind(el, document.getElementById('node-service-history'));
         this.bindRecips(el);
     },

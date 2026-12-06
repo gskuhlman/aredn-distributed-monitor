@@ -274,6 +274,13 @@ TABLES = {
     'service_check_daily': ('Measurements', 'Daily service check tallies.', {'ms_total': 'sum of ms'}),
     'service_seen': ('Measurements', 'First/last seen per advertised service.', {}),
     'service_mutes': ('Measurements', 'Service checks silenced or ignored.', {}),
+    'service_check_settings': ('App settings', 'Per-service check settings set by an admin or the node owner; NULL = default.', {
+        'interval_minutes': 'minutes between checks (default SERVICE_CHECK_INTERVAL_MINUTES)',
+        'retry_minutes': 'minutes between checks while failing (default SERVICE_CHECK_RETRY_MINUTES)',
+        'fails': 'failed checks in a row before the alarm (default SERVICE_CHECK_FAILS)',
+        'expect_status': 'HTTP status codes counted as up: "200", "200,301", "2xx", "200-299" (NULL: below 400, 401, 403)',
+        'keyword': 'text that must be on the page (case ignored)', 'keyword_absent': '1 = the keyword must not be on the page',
+        'follow_redirects': '1 = follow HTTP redirects', 'updated_by': 'callsign of the user who saved it'}),
     'service_alert_recipients': ('Measurements', 'Who gets alerts for a service.', {}),
     'phones': ('Measurements', 'VoIP phones and PBXs pinged from this PC.', {
         'last_avg': 'ms', 'last_jitter': 'ms', 'last_loss': '%'}),
