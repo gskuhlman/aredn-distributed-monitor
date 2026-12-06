@@ -10,6 +10,8 @@
  *   MuteControls.label(mute)              alerts state badge
  *   MuteControls.buttons(node, key, mute) buttons; key = service name or 'device:<ip>'
  *   MuteControls.bind(container, onDone)  wire clicks (once per container)
+ *   MuteControls.removeButton(node, name) admin-only Delete for an obsolete service
+ *                                         (POST /api/services/remove; call loadAuth() first)
  */
 const MuteControls = {
     admin: null,
@@ -52,10 +54,46 @@ const MuteControls = {
                 title="Stop checking and never alert, until enabled again">Ignore</button></span>`;
     },
 
+    removeButton(node, name) {
+        if (!this.admin) return '';
+        return `<button class="btn btn-small btn-danger" data-svc-remove data-mute-node="${this.esc(node)}"
+            data-mute-key="${this.esc(name)}" title="Delete this obsolete service. It comes back if the node still advertises it (use Ignore for that)">Delete</button>`;
+    },
+
+    async remove(btn, onDone) {
+        const { muteNode: node, muteKey: name } = btn.dataset;
+        const box = document.createElement('span');
+        box.className = 'svc-silence';
+        box.innerHTML = `<small>Delete ${this.esc(name)}?</small>
+            <button class="btn btn-small btn-danger" data-rm-ok>Delete</button>
+            <button class="btn btn-small btn-secondary" data-rm-cancel>Cancel</button>`;
+        btn.replaceWith(box);
+        box.querySelector('[data-rm-cancel]').addEventListener('click', (e) => { e.stopPropagation(); box.replaceWith(btn); });
+        box.querySelector('[data-rm-ok]').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const r = await fetch('/api/services/remove', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ node, service: name })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) {
+                box.innerHTML = `<small class="sc-down">${this.esc(d.error || `Failed (${r.status})`)}</small>`;
+                return;
+            }
+            if (onDone) await onDone();
+        });
+    },
+
     bind(container, onDone) {
         if (!container || container.dataset.muteBound) return;
         container.dataset.muteBound = '1';
         container.addEventListener('click', (e) => {
+            const rm = e.target.closest('[data-svc-remove]');
+            if (rm && container.contains(rm)) {
+                e.preventDefault();
+                this.remove(rm, onDone);
+                return;
+            }
             const btn = e.target.closest('[data-mute-act]');
             if (btn && container.contains(btn)) {
                 e.preventDefault();

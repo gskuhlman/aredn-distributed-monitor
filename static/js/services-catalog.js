@@ -25,7 +25,8 @@ const ServicesCatalog = {
     async load() {
         const q = encodeURIComponent(document.getElementById('svc-q').value.trim());
         try {
-            const [c, d] = await Promise.all([R7.json(`/api/services/catalog?q=${q}`), R7.json(`/api/devices?q=${q}`)]);
+            const [c, d] = await Promise.all([R7.json(`/api/services/catalog?q=${q}`), R7.json(`/api/devices?q=${q}`),
+                MuteControls.loadAuth()]);
             this.c = c;
             this.d = d;
             this.render();
@@ -58,7 +59,7 @@ const ServicesCatalog = {
                     ${s.check_detail && s.check_state !== 'up' && s.mute?.mode !== 'ignore' ? `<small>${R7.esc(s.check_detail)}</small>` : ''}</td>
                 <td>${R7.hm(s.first_seen)}</td>
                 <td>${MuteControls.label(s.mute)}</td>
-                <td>${MuteControls.buttons(s.node, s.name, s.mute)}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
+                <td>${MuteControls.buttons(s.node, s.name, s.mute)} ${MuteControls.removeButton(s.node, s.name)}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
             : '<p class="log-empty">No advertised services match.</p>';
         if (c.left.length) {
             cat.innerHTML += `<div class="diag-section"><h3>Left this week <small class="form-hint">no longer advertised while the node still answers</small></h3>

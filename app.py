@@ -989,6 +989,22 @@ def api_service_unmute():
     return jsonify({'removed': service_check.clear_mute(node, service)})
 
 
+@app.route('/api/services/remove', methods=['POST'])
+def api_service_remove():
+    """Delete one obsolete service {node, service} (admins). It comes back if
+    the node still advertises it; Ignore keeps a live one out of the checks."""
+    if not auth.is_admin():
+        return jsonify({'error': 'That needs an admin', 'admin_required': True}), 403
+    body = request.get_json(silent=True) or {}
+    node, service = (body.get('node') or '').strip(), body.get('service') or ''
+    if not node or not service:
+        return _json_error('node and service are required')
+    out = service_check.remove(node, service)
+    if not out:
+        return jsonify({'error': 'No such service'}), 404
+    return jsonify({'removed': out})
+
+
 @app.route('/api/services/settings')
 def api_service_settings_get():
     """One service's check settings (effective, stored, defaults)."""

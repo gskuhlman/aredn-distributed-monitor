@@ -295,6 +295,8 @@ SERVICE_CHECK_INTERVAL_MINUTES = env_int("SERVICE_CHECK_INTERVAL_MINUTES", 15)
 SERVICE_CHECK_FAILS = env_int("SERVICE_CHECK_FAILS", 2)
 # While a service is failing it is checked this often (never less often than its interval).
 SERVICE_CHECK_RETRY_MINUTES = env_int("SERVICE_CHECK_RETRY_MINUTES", 5)
+# Services of a non-infrastructure node not seen for this many days are removed (0 = never).
+SERVICE_OBSOLETE_DAYS = env_int("SERVICE_OBSOLETE_DAYS", 30)
 # New node welcome.
 WELCOME_ENABLED = env_bool("WELCOME_ENABLED", True)
 WELCOME_WATCH_DAYS = env_int("WELCOME_WATCH_DAYS", 7)

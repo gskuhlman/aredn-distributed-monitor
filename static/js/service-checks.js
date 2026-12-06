@@ -13,6 +13,7 @@ const ServiceChecks = {
         document.getElementById('sc-refresh')?.addEventListener('click', () => this.load());
         document.getElementById('sc-run')?.addEventListener('click', () => this.run());
         document.getElementById('sc-all')?.addEventListener('change', () => this.render());
+        if (typeof MuteControls !== 'undefined') MuteControls.bind(document.getElementById('sc-report'), () => this.load());
     },
 
     async load() {
@@ -21,6 +22,7 @@ const ServiceChecks = {
         try {
             this.data = await (await fetch('/api/services/checks')).json();
             if (typeof Quiet !== 'undefined') await Quiet.load();
+            if (typeof MuteControls !== 'undefined') await MuteControls.loadAuth();
             this.render();
         } catch (error) {
             this.setStatus('Failed to load.');
@@ -58,8 +60,9 @@ const ServiceChecks = {
         const muteNote = (m) => !m ? '' : m.mode === 'ignore' ? ' <small>(ignored)</small>'
             : ` <small>(silenced ${m.until ? 'until ' + this.esc(m.until.slice(0, 16)) : 'until enabled'})</small>`;
         const el = document.getElementById('sc-report');
+        const admin = typeof MuteControls !== 'undefined' && MuteControls.admin;
         el.innerHTML = rows.length ? `<div class="table-scroll-wrapper"><table class="info-table diag-table">
-            <thead><tr><th>State</th><th>Node</th><th>Service</th><th>Link</th><th>Last result</th><th>Last 50 checks · uptime</th><th>Last OK</th></tr></thead>
+            <thead><tr><th>State</th><th>Node</th><th>Service</th><th>Link</th><th>Last result</th><th>Last 50 checks · uptime</th><th>Last OK</th>${admin ? '<th></th>' : ''}</tr></thead>
             <tbody>${rows.map(s => `<tr>
                 <td><span class="diag-badge infra-badge-${badge[s.state] || 'info'}">${this.esc(label[s.state] || s.state)}</span></td>
                 <td><a href="/nodes/${encodeURIComponent(s.node_name)}">${this.esc(s.node_name)}</a></td>
@@ -67,7 +70,7 @@ const ServiceChecks = {
                 <td class="sc-link">${this.esc(s.link || '')}</td>
                 <td>${s.ok === 1 ? `answered${s.last_ms != null ? ` in ${s.last_ms} ms` : ''}` : this.esc(s.last_error || '-')}</td>
                 <td>${ServiceHistory.cell(s.node_name, s.service_name, s.beats, s.uptime)}</td>
-                <td>${this.esc(s.last_ok || '-')}</td></tr>`).join('')}</tbody></table></div>`
+                <td>${this.esc(s.last_ok || '-')}</td>${admin ? `<td>${MuteControls.removeButton(s.node_name, s.service_name)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`
             : '<p class="log-empty">Every probed service answers.</p>';
         ServiceHistory.bind(el, document.getElementById('sc-history'));
         const c = d.counts;

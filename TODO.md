@@ -13,7 +13,8 @@ links for user passwords (/account, admin); alert-ack and setup links use http:/
 (Notifications > Escalation "ack base URL"; 192.168.10.153 is home-LAN only); weekly report Nodes table (uptime %,
 down min, avg resp, avg load) and RF links table (Q, SNR, rev SNR, ping, jitter, iperf, TX/RX Mbps); hygiene
 "way to reach the owner" no longer counts a callsign (it belongs in the node name); per-service check settings
-(#95, #96); push monitors (#97); per-user Discord alerts (#99). Before that: Round 8 (#139–145) and #155.
+(#95, #96); push monitors (#97); per-user Discord alerts (#99); obsolete services removed after 30 days unseen
+(not infrastructure) and an admin Delete button on Service Checks / Services & Devices. Before that: Round 8 (#139–145) and #155.
 
 Loose ends to pick up:
 - [ ] Try Admin > Download current database once while logged in as admin (gunzip, open in SQLite).

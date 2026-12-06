@@ -688,6 +688,68 @@ def report(history=True):
             'enabled': config.SERVICE_CHECK_ENABLED}
 
 
+# Tables holding per-service state that goes with the service (history in
+# service_probes / service_check_daily ages out on its own).
+_SERVICE_TABLES = (('services', 'name'), ('service_checks', 'service_name'), ('service_mutes', 'service_name'),
+                   ('service_check_settings', 'service_name'), ('service_alert_recipients', 'service_name'),
+                   ('service_seen', 'name'))
+
+
+def _remove(conn, pairs):
+    have = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    n = 0
+    for table, col in _SERVICE_TABLES:
+        if table in have:
+            cur = conn.executemany(f'DELETE FROM {table} WHERE node_name = ? AND {col} = ?', pairs)
+            if table == 'services':
+                n = cur.rowcount
+    return n
+
+
+def remove(node, service):
+    """Delete one service (admin): its advertised rows, check state, settings,
+    mutes and alert choices. It comes back if the node advertises it again."""
+    ensure_tables()
+    with database.get_connection() as conn:
+        known = conn.execute('SELECT 1 FROM services WHERE node_name = ? AND name = ? UNION '
+                             'SELECT 1 FROM service_checks WHERE node_name = ? AND service_name = ?',
+                             (node, service, node, service)).fetchone()
+        if not known:
+            return None
+        _remove(conn, [(node, service)])
+        r = conn.execute('SELECT is_active FROM nodes WHERE name = ?', (node,)).fetchone()
+    return {'node': node, 'service': service, 'node_active': bool(r and r[0])}
+
+
+def prune_obsolete(now=None, days=None):
+    """Remove the services of nodes that are not infrastructure and were not
+    seen for `days` (SERVICE_OBSOLETE_DAYS; nodes gone from the nodes table
+    count as not seen). Returns the removed (node, service) pairs."""
+    days = config.SERVICE_OBSOLETE_DAYS if days is None else days
+    if not days:
+        return []
+    ensure_tables()
+    cutoff = ((now or datetime.now()) - timedelta(days=days)).strftime(TS_FMT)
+    infra = set(database.get_infrastructure_nodes())
+    with database.get_connection() as conn:
+        rows = conn.execute('''SELECT DISTINCT s.node_name, s.name FROM services s LEFT JOIN nodes n ON n.name = s.node_name
+                                WHERE n.name IS NULL OR n.last_seen IS NULL OR n.last_seen < ?
+                                UNION SELECT DISTINCT c.node_name, c.service_name FROM service_checks c
+                                LEFT JOIN nodes n ON n.name = c.node_name
+                                WHERE n.name IS NULL OR n.last_seen IS NULL OR n.last_seen < ?''',
+                            (cutoff, cutoff)).fetchall()
+        pairs = sorted({(r[0], r[1]) for r in rows if r[0] not in infra})
+        if pairs:
+            _remove(conn, pairs)
+    if pairs:
+        nodes = sorted({p[0] for p in pairs})
+        logger.info("Removed %d services of %d nodes not seen in %d days", len(pairs), len(nodes), days)
+        database.log_event('services_removed', None,
+                           f"Removed {len(pairs)} services of {len(nodes)} nodes not seen in {days} days: "
+                           + ', '.join(nodes[:20]) + (' ...' if len(nodes) > 20 else ''), 'info')
+    return pairs
+
+
 def install(scheduler, job):
     if not config.SERVICE_CHECK_ENABLED:
         return
@@ -695,3 +757,12 @@ def install(scheduler, job):
     # (or retry interval while failing) has passed.
     scheduler.add_job(job, 'interval', minutes=1, id='service_checks', replace_existing=True,
                       next_run_time=datetime.now() + timedelta(minutes=4))
+    scheduler.add_job(_prune_job, 'interval', hours=6, id='service_prune', replace_existing=True,
+                      next_run_time=datetime.now() + timedelta(minutes=3))
+
+
+def _prune_job():
+    try:
+        prune_obsolete()
+    except Exception as exc:
+        logger.error("Service prune error: %s", exc)
