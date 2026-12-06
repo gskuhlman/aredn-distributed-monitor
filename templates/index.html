@@ -591,6 +591,18 @@
                             <div id="sc-report"><p class="log-empty">Loading…</p></div>
                             <div id="sc-history"></div>
                         </div>
+
+                        <!-- Push monitors (#97, push-monitors.js) -->
+                        <div class="diag-section" data-diag="health">
+                            <h3>Push Monitors <small class="form-hint">devices and scripts that call in every few minutes (battery monitors, backup jobs, a Pi behind NAT); an alarm when the calls stop</small></h3>
+                            <div class="mh-controls">
+                                <button id="pm-refresh" class="btn btn-secondary btn-small">Refresh</button>
+                                <button id="pm-add" class="btn btn-primary btn-small">Add push monitor</button>
+                                <span id="pm-status" class="form-hint"></span>
+                            </div>
+                            <div id="pm-new"></div>
+                            <div id="pm-report"><p class="log-empty">Loading…</p></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2308,6 +2320,7 @@
     <script src="{{ url_for('static', filename='js/link-potential.js') }}"></script>
     <script src="{{ url_for('static', filename='js/link-alerts.js') }}"></script>
     <script src="{{ url_for('static', filename='js/r7-util.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/push-monitors.js') }}"></script>
     <script src="{{ url_for('static', filename='js/ticker.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tape.js') }}"></script>
     <script src="{{ url_for('static', filename='js/incidents.js') }}"></script>

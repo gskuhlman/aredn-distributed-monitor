@@ -13,7 +13,7 @@ links, radio, services, phones, routing, incidents) at or above their
 minimum severity. Recoveries follow the problems they were sent.
 
 Delivery: the user's e-mail (through the operator's SMTP server, Notifications
-page) and/or ntfy topic (the operator's ntfy server), with notify.Dispatcher's
+page), ntfy topic (the operator's ntfy server) and/or Discord webhook, with notify.Dispatcher's
 pipeline per user: maintenance windows, suppressions and open incidents
 (one alarm for a cut-off site, not one per node), global mute and quiet
 hours, flap hold, cooldown and digest. Silenced / ignored services raise no
@@ -35,6 +35,7 @@ import users
 logger = logging.getLogger(__name__)
 
 SERVICE_EVENTS = ('service_down', 'service_restored')
+PUSH_EVENTS = ('push_down', 'push_restored')   # push_monitors.py: to the monitor's owner
 INFRA_GROUPS = {
     'nodes': ('node_offline', 'node_online', 'node_reboot', 'node_degraded', 'node_clock_skew', 'node_clock_ok',
               'resource_alarm', 'resource_cleared', 'rf_path_lost', 'rf_path_restored'),
@@ -47,7 +48,7 @@ INFRA_GROUPS = {
               'radio_phy_resets', 'radio_phy_resets_cleared', 'radio_fw_crash', 'radio_fw_crash_cleared',
               'radio_distance_short', 'radio_distance_ok', 'noise_jump', 'noise_cleared', 'noise_source',
               'frequency_change', 'radio_config_change', 'ethernet_problem', 'ethernet_cleared'),
-    'services': SERVICE_EVENTS,
+    'services': SERVICE_EVENTS + PUSH_EVENTS,
     'phones': ('phone_unreachable', 'phone_restored', 'pbx_phone_unregistered', 'pbx_phone_registered',
                'pbx_unreachable', 'pbx_restored', 'call_quality_poor', 'call_quality_ok'),
     'routing': ('route_detour', 'route_restored', 'route_flapping', 'route_steady', 'route_count_drop',
@@ -183,7 +184,7 @@ def service_of(event, conn=None):
 
 
 def _deliverable(u):
-    return u and u.get('alerts_enabled') and (u.get('email') or u.get('ntfy_topic'))
+    return u and u.get('alerts_enabled') and (u.get('email') or u.get('ntfy_topic') or u.get('discord_webhook'))
 
 
 def targets(event, people=None, infra=None):
@@ -204,6 +205,12 @@ def targets(event, people=None, infra=None):
                     out.append((r['callsign'], {'id': 'svc', 'name': f"Service alerts for {r['callsign'].upper()}",
                                                 'channels': []}))
                     seen.add(r['callsign'])
+    if etype in PUSH_EVENTS:
+        import push_monitors
+        owner = push_monitors.owner_of(event)
+        if owner in people and owner not in seen:
+            out.append((owner, {'id': 'push', 'name': f"Push monitor alerts for {owner.upper()}", 'channels': []}))
+            seen.add(owner)
     group = GROUP_OF.get(etype)
     if group:
         if infra is None:
@@ -223,7 +230,7 @@ def targets(event, people=None, infra=None):
 
 
 def user_config(u, base=None):
-    """notify config for one user: their e-mail (operator's SMTP) and ntfy topic."""
+    """notify config for one user: their e-mail (operator's SMTP), ntfy topic and Discord webhook."""
     cfg = json.loads(json.dumps(base or notify.get_config(raw=True)))
     smtp = cfg['channels']['email']
     nt = cfg['channels']['ntfy']
@@ -233,7 +240,8 @@ def user_config(u, base=None):
         'email': {**smtp, 'enabled': bool(u.get('email') and smtp.get('host')), 'to': u.get('email') or ''},
         'ntfy': {**nt, 'enabled': bool(u.get('ntfy_topic')), 'topic': u.get('ntfy_topic') or '',
                  'server': nt.get('server') or 'https://ntfy.sh'},
-        'discord': {'enabled': False}, 'webhook': {'enabled': False},
+        'discord': {'enabled': bool(u.get('discord_webhook')), 'webhook_url': u.get('discord_webhook') or ''},
+        'webhook': {'enabled': False},
     }
     return cfg
 
@@ -243,7 +251,7 @@ def send_test(callsign):
     u = users.raw(callsign)
     cfg = user_config(u or {})
     out = {}
-    for ch in ('email', 'ntfy'):
+    for ch in ('email', 'ntfy', 'discord'):
         if not cfg['channels'][ch]['enabled']:
             continue
         try:
@@ -255,7 +263,7 @@ def send_test(callsign):
     if not out:
         if u and u.get('email') and not notify.get_config()['channels']['email'].get('host'):
             return {'error': 'E-mail alerts need the SMTP server set up on the Notifications page; add an ntfy topic meanwhile.'}
-        return {'error': 'Add an e-mail address or an ntfy topic first.'}
+        return {'error': 'Add an e-mail address, an ntfy topic or a Discord webhook first.'}
     return out
 
 

@@ -33,6 +33,8 @@ TS_FMT = '%Y-%m-%d %H:%M:%S'
 CALLSIGN_RE = re.compile(r'^[a-z]{1,2}\d{1,2}[a-z]{1,4}$')
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 TOPIC_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
+# Only Discord's own webhook URLs (no other host: the monitor posts to it).
+DISCORD_RE = re.compile(r'^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/webhooks/\d{5,25}/[A-Za-z0-9_-]{20,100}$')
 MIN_PASSWORD = 8
 SETUP_DAYS = 14
 SEVERITIES = ('info', 'warning', 'critical')
@@ -70,7 +72,7 @@ def ensure_tables():
         if 'show_name' not in cols:
             # Opt-in: a name stays private until the user (or an admin) chooses to show it.
             conn.execute('ALTER TABLE users ADD COLUMN show_name INTEGER NOT NULL DEFAULT 0')
-        for col in ('setup_token_hash TEXT', 'setup_created DATETIME', 'setup_expires DATETIME'):
+        for col in ('setup_token_hash TEXT', 'setup_created DATETIME', 'setup_expires DATETIME', 'discord_webhook TEXT'):
             if col.split()[0] not in cols:
                 conn.execute(f'ALTER TABLE users ADD COLUMN {col}')
     _tables_ready = True
@@ -104,7 +106,13 @@ def sync_from_nodes():
     return len(new)
 
 
-def _public(r, nodes=None, private=False):
+def _mask_webhook(url):
+    """'https://discord.com/api/webhooks/123…/****': enough to recognise, never the token."""
+    m = re.match(r'^(https://[^/]+/api/webhooks/\d{1,4})', url or '')
+    return f'{m.group(1)}…/****' if m else ('set' if url else '')
+
+
+def _public(r, nodes=None, private=False, secrets=False):
     u = {'callsign': r['callsign'], 'has_password': bool(r['password_hash']), 'is_admin': bool(r['is_admin']),
          'infra_team': bool(r['infra_team']), 'auto': bool(r['auto'])}
     if nodes is not None:
@@ -114,7 +122,10 @@ def _public(r, nodes=None, private=False):
             groups = json.loads(r['infra_groups']) if r['infra_groups'] else list(DEFAULT_INFRA_GROUPS)
         except ValueError:
             groups = list(DEFAULT_INFRA_GROUPS)
+        hook = r['discord_webhook'] if 'discord_webhook' in r.keys() else None
         u.update({'name': r['name'] or '', 'show_name': bool(r['show_name']), 'email': r['email'] or '', 'ntfy_topic': r['ntfy_topic'] or '',
+                  'has_discord': bool(hook),
+                  'discord_webhook': (hook or '') if secrets else _mask_webhook(hook),
                   'alerts_enabled': bool(r['alerts_enabled']), 'infra_groups': groups,
                   'infra_min_severity': r['infra_min_severity'] or 'warning',
                   'created_at': r['created_at'], 'last_login': r['last_login'],
@@ -213,7 +224,7 @@ def raw(callsign):
     ensure_tables()
     with database.get_connection() as conn:
         r = conn.execute('SELECT * FROM users WHERE callsign = ?', ((callsign or '').lower(),)).fetchone()
-    return _public(r, private=True) if r else None
+    return _public(r, private=True, secrets=True) if r else None
 
 
 def create(callsign):
@@ -300,6 +311,12 @@ def update(callsign, data, as_admin=False):
         if topic and not TOPIC_RE.match(topic):
             return None, 'An ntfy topic is letters, digits, - and _ (up to 64).'
         sets.append('ntfy_topic = ?'); vals.append(topic or None)
+    if 'discord_webhook' in data:
+        hook = str(data['discord_webhook'] or '').strip()
+        if hook and not DISCORD_RE.match(hook):
+            return None, ('That is not a Discord webhook URL (Discord: channel > Edit Channel > Integrations > '
+                          'Webhooks > Copy Webhook URL; it starts https://discord.com/api/webhooks/).')
+        sets.append('discord_webhook = ?'); vals.append(hook or None)
     if 'alerts_enabled' in data:
         sets.append('alerts_enabled = ?'); vals.append(1 if data['alerts_enabled'] else 0)
     if 'infra_groups' in data:

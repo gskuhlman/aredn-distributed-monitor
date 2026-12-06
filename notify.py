@@ -89,6 +89,7 @@ EVENT_TYPES = [
 # problem event -> its recovery event (flap pairing and "recovery only if alerted")
 RECOVERY_OF = {
     'node_offline': 'node_online',
+    'push_down': 'push_restored',
     'link_dropped': 'link_restored',
     'gateway_lost': 'gateway_restored',
     'link_blocked': 'link_unblocked',
@@ -481,6 +482,11 @@ def event_subject(event):
         peer = m.group('peer').lower()
     if peer and node:
         return '|'.join(sorted([node, peer])), peer
+    if event.get('event_type', '').startswith('push_'):
+        # One cooldown / flap slot per push monitor, attached to a node or not.
+        pm = re.match(r'^Push monitor (.+?): ', event.get('details') or '')
+        if pm:
+            return f"push:{pm.group(1).lower()}", None
     return node or '(network)', peer
 
 

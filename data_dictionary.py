@@ -102,7 +102,7 @@ keep 30–31 days, the `ssh_*` and `prom_*` samples a few weeks, rollups about
 
 ## Sensitive columns
 These columns hold secrets or personal data. Don't publish them:
-- `users.password_hash`, `users.email` and `users.ntfy_topic`
+- `users.password_hash`, `users.email`, `users.ntfy_topic` and `users.discord_webhook`
 - `auth_config`
 - `notification_config`, which may hold SMTP passwords or webhook URLs
 - `alert_acks.token`
@@ -274,6 +274,15 @@ TABLES = {
     'service_check_daily': ('Measurements', 'Daily service check tallies.', {'ms_total': 'sum of ms'}),
     'service_seen': ('Measurements', 'First/last seen per advertised service.', {}),
     'service_mutes': ('Measurements', 'Service checks silenced or ignored.', {}),
+    'push_monitors': ('Measurements', 'Push (heartbeat) monitors: devices or scripts that call a secret URL every N '
+                      'minutes; alarm when the calls stop (push_monitors.py).', {
+        'token': 'SENSITIVE: the secret in the push URL /push/<token>', 'node_name': 'node it is attached to (optional)',
+        'owner': 'callsign that gets its alerts', 'interval_minutes': 'expected minutes between calls',
+        'grace_minutes': 'extra minutes before the alarm', 'last_status': "'up' or 'down' (status=down call)",
+        'alarm': "NULL, 'missing' (calls stopped) or 'down' (device reported a failure)", 'since': 'alarm start',
+        'last_ping_ms': 'the ping value the caller sent, if any'}),
+    'push_calls': ('Measurements', 'Every call to a push URL (at most one per 10 s per monitor).', {
+        'ok': '1 = up, 0 = status=down', 'ping_ms': 'value the caller sent', 'client': 'SENSITIVE: caller address'}),
     'service_check_settings': ('App settings', 'Per-service check settings set by an admin or the node owner; NULL = default.', {
         'interval_minutes': 'minutes between checks (default SERVICE_CHECK_INTERVAL_MINUTES)',
         'retry_minutes': 'minutes between checks while failing (default SERVICE_CHECK_RETRY_MINUTES)',
@@ -335,7 +344,8 @@ TABLES = {
     'users': ('Records', 'One user per node-owner callsign.', {
         'callsign': 'lower case; matches the first part of node names', 'name': 'operator name',
         'show_name': '1 = name shown on node pages', 'password_hash': 'SENSITIVE', 'email': 'SENSITIVE',
-        'ntfy_topic': 'SENSITIVE', 'is_admin': '1 = admin', 'infra_team': '1 = gets infrastructure alerts',
+        'ntfy_topic': 'SENSITIVE', 'discord_webhook': 'SENSITIVE: the user\'s Discord webhook URL (anyone with it can post there)',
+        'is_admin': '1 = admin', 'infra_team': '1 = gets infrastructure alerts',
         'setup_token_hash': 'SENSITIVE: SHA-256 of the one-time password setup link token',
         'setup_created': 'when the setup link was made', 'setup_expires': 'when it stops working'}),
     'analyst_notes': ('Records', 'Admin-written notes about this mesh (sites, timeline, how to read the data, known findings); '

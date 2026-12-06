@@ -40,7 +40,7 @@ EVENT_CATEGORIES = {
              'ethernet_problem', 'ethernet_cleared', 'radio_distance_short', 'radio_distance_ok',
              'node_clock_skew', 'node_clock_ok', 'radio_fw_crash', 'radio_fw_crash_cleared',
              'radio_phy_resets', 'radio_phy_resets_cleared', 'call_quality_poor', 'call_quality_ok',
-             'service_down', 'service_restored'),
+             'service_down', 'service_restored', 'push_down', 'push_restored'),
     'link': ('link_new', 'link_dropped', 'link_removed', 'link_restored',
              'link_blocked', 'link_unblocked',
              'one_way_link', 'one_way_link_cleared',

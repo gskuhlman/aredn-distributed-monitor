@@ -94,6 +94,7 @@ import ghost_trackers
 import wifi_survey
 import babel_view
 import service_check
+import push_monitors
 import hygiene
 import playback
 import waterfall
@@ -4170,6 +4171,93 @@ def api_alert_ack(ack_id):
     return (jsonify({'success': True, 'alert': alert}), 200) if alert else (jsonify({'error': 'Unknown alert'}), 404)
 
 
+@app.route('/push/<token>', methods=['GET', 'POST'])
+def push_call(token):
+    """A push monitor's check-in (#97): ?status=up|down&msg=&ping= (GET or POST,
+    form or JSON). The token is the credential; nothing else is needed."""
+    body = request.get_json(silent=True) if request.is_json else None
+    args = {**request.args.to_dict(), **request.form.to_dict(), **(body if isinstance(body, dict) else {})}
+    result, code = push_monitors.record(token, args.get('status'), args.get('msg'), args.get('ping'),
+                                        client=request.remote_addr)
+    for event in result.pop('events', []):
+        socketio.emit('new_event', event)
+    return jsonify(result), code
+
+
+def _push_can_edit(m):
+    if auth.is_admin():
+        return True
+    cs = auth.current_callsign()
+    return bool(cs) and (m.get('owner') == cs or users.owns(cs, m.get('node_name') or ''))
+
+
+def _push_denied(m=None, node=None):
+    if auth.is_admin():
+        return None
+    cs = auth.current_callsign()
+    if m is not None and _push_can_edit(m):
+        return None
+    if m is None and node and cs and users.owns(cs, node):
+        return None
+    return jsonify({'error': 'Only an admin, or the owner of the node it is attached to, can do that',
+                    'admin_required': True}), 403
+
+
+@app.route('/api/push-monitors')
+def api_push_monitors():
+    """Every push monitor with its state and last calls; the secret URL only for admins and owners."""
+    return jsonify(push_monitors.report(can_see=_push_can_edit))
+
+
+@app.route('/api/push-monitors', methods=['POST'])
+def api_push_monitor_create():
+    """{name, interval_minutes?, grace_minutes?, node_name?, owner? (admin), note?}. A node owner
+    may add one attached to their own node."""
+    body = request.get_json(silent=True) or {}
+    node = (body.get('node_name') or '').strip().lower()
+    denied = _push_denied(node=node)
+    if denied:
+        return denied
+    if not auth.is_admin():
+        body.pop('owner', None)
+    m, error = push_monitors.create(body, by=auth.current_callsign())
+    if error:
+        return _json_error(error)
+    return jsonify({'monitor': next(x for x in push_monitors.report(can_see=_push_can_edit)['monitors']
+                                    if x['id'] == m['id'])}), 201
+
+
+@app.route('/api/push-monitors/<int:mid>', methods=['PATCH', 'DELETE'])
+def api_push_monitor_edit(mid):
+    m = push_monitors.get(mid)
+    if not m:
+        return _json_error('not found', 404)
+    denied = _push_denied(m)
+    if denied:
+        return denied
+    if request.method == 'DELETE':
+        return jsonify({'deleted': push_monitors.delete(mid)})
+    body = request.get_json(silent=True) or {}
+    if not auth.is_admin():
+        body.pop('owner', None)
+        node = (body.get('node_name') or '').strip().lower()
+        if 'node_name' in body and not (node and users.owns(auth.current_callsign(), node)):
+            return jsonify({'error': 'Attach it to one of your own nodes', 'admin_required': True}), 403
+    _, error = push_monitors.update(mid, body)
+    if error:
+        return _json_error(error)
+    return jsonify({'monitor': next(x for x in push_monitors.report(can_see=_push_can_edit)['monitors']
+                                    if x['id'] == mid)})
+
+
+def run_push_monitor_task():
+    try:
+        for event in push_monitors.check():
+            socketio.emit('new_event', event)
+    except Exception as exc:
+        logger.error("Push monitor check error: %s", exc)
+
+
 @app.route('/ack/<token>', methods=['GET', 'POST'])
 def ack_page(token):
     alert = acks.by_token(token)
@@ -4410,6 +4498,7 @@ def start_scheduler():
     # Hourly: a user (no password) for every new node callsign (users.py).
     scheduler.add_job(_sync_users, 'cron', minute=11, id='users_sync', replace_existing=True)
     service_check.install(scheduler, run_service_check_task)
+    push_monitors.install(scheduler, run_push_monitor_task)
     db_care.install(scheduler)
     wifi_survey.install(scheduler)
     # Round 4: extra node details from Prometheus (alarms after each snapshot).

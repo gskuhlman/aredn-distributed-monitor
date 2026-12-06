@@ -3024,6 +3024,10 @@ tr.site-down td { opacity: 0.65; }
 .svcset-grid label { display: flex; flex-direction: column; gap: 2px; font-size: .85em; }
 .svcset-grid label.checkbox-label { flex-direction: row; align-items: center; gap: 6px; }
 .svcset-buttons { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pm-url { display: flex; flex-direction: column; gap: 6px; }
+.pm-url label { display: flex; flex-direction: column; gap: 2px; font-size: .85em; }
+.pm-examples { margin: 0; padding: 8px; overflow-x: auto; font-size: .8em; background: var(--bg-secondary, #f4f6f8); border-radius: 4px; }
+.pm-form { padding: 6px 0; display: flex; flex-direction: column; gap: 8px; }
 .svcset-summary { color: var(--text-secondary, #5d6b7a); }
 .svc-silence { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .svc-silence select { width: auto; padding: 2px 4px; }

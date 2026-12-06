@@ -13,7 +13,7 @@ links for user passwords (/account, admin); alert-ack and setup links use http:/
 (Notifications > Escalation "ack base URL"; 192.168.10.153 is home-LAN only); weekly report Nodes table (uptime %,
 down min, avg resp, avg load) and RF links table (Q, SNR, rev SNR, ping, jitter, iperf, TX/RX Mbps); hygiene
 "way to reach the owner" no longer counts a callsign (it belongs in the node name); per-service check settings
-(#95, #96). Before that: Round 8 (#139–145) and #155.
+(#95, #96); push monitors (#97); per-user Discord alerts (#99). Before that: Round 8 (#139–145) and #155.
 
 Loose ends to pick up:
 - [ ] Try Admin > Download current database once while logged in as admin (gunzip, open in SQLite).
@@ -31,7 +31,7 @@ Loose ends to pick up:
 - [x] Self-test login (2026-12-06, the user's call): stays behind the login. Owners log in with their callsign
       and test (and run the hop-loss check on) their own nodes; admins test any node (auth.node_denied).
 
-Open items, by group: service checks #97, #99; features #59, #61, #90, #91, #49;
+Open items, by group: features #59, #61, #90, #91, #49;
 need others or field work #47, #75, #84, #93; plus the pending radio work at the bottom.
 
 ## Top picks
@@ -396,11 +396,16 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
       *Built 2026-12-06: same form; the job ticks every minute and checks what is due; while failing a
       service is rechecked every 5 min by default (SERVICE_CHECK_RETRY_MINUTES), so the alarm comes 5 min
       after the first failed check instead of 15. Admins or the node owner.*
-- [ ] 97. **Push (heartbeat) monitors.** A URL a device or script calls every N minutes
+- [x] 97. **Push (heartbeat) monitors.** A URL a device or script calls every N minutes
       (repeater controller, battery / solar monitor, a backup job, a Pi behind a node); alarm when
       the calls stop. Covers things we can't probe (behind NAT, outbound-only, off-mesh).
-- [ ] 99. **More notification channels.** Telegram, Pushover, Gotify, Matrix, SMS gateway, or
+      *Built 2026-12-06: Status "Push Monitors": name, optional node, interval + grace; secret URL
+      /push/<token> (?status=down&msg=… alarms at once); alarm `push_down` / `push_restored` to the owner
+      and the Notifications rules; admins or the node's owner manage them.*
+- [x] 99. **More notification channels.** Telegram, Pushover, Gotify, Matrix, SMS gateway, or
       Apprise (one library, ~90 services). We have email, Discord, ntfy and webhook.
+      *Done 2026-12-06 as the user chose: Discord only, per user (account page "Discord webhook", next to
+      e-mail and ntfy). Telegram, Pushover, Gotify, Matrix and Apprise were skipped.*
 - [x] 101. **Status page notes.** A pinned operator message on the club status page and /wall
       ("Collins tower work Saturday 9-12"), separate from maintenance windows; Kuma calls these
       incidents on a status page.

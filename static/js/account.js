@@ -96,6 +96,10 @@ const Account = {
             document.getElementById('me-show-name').checked = !!u.show_name;
             document.getElementById('me-email').value = u.email;
             document.getElementById('me-ntfy').value = u.ntfy_topic;
+            // The saved webhook is never sent back in full: show its short form; unchanged = keep.
+            const dc = document.getElementById('me-discord');
+            dc.value = u.discord_webhook || '';
+            dc.dataset.saved = u.discord_webhook || '';
             document.getElementById('me-enabled').checked = u.alerts_enabled;
             document.getElementById('me-team').innerHTML = u.infra_team ? `<div class="acct-team">
                 <h3>Infrastructure team</h3>
@@ -127,6 +131,8 @@ const Account = {
             ntfy_topic: document.getElementById('me-ntfy').value.trim(),
             alerts_enabled: document.getElementById('me-enabled').checked,
         };
+        const dc = document.getElementById('me-discord');
+        if (dc.value.trim() !== (dc.dataset.saved || '')) body.discord_webhook = dc.value.trim();
         if (this.me?.infra_team) {
             body.infra_groups = [...document.querySelectorAll('#me-team [data-group]:checked')].map(b => b.dataset.group);
             body.infra_min_severity = document.getElementById('me-sev').value;
@@ -197,7 +203,7 @@ const Account = {
                         <button class="btn btn-small btn-secondary" data-act="setup-cancel" data-cs="${this.esc(u.callsign)}">Cancel link</button></div>` : ''}</td>
                 <td><input type="checkbox" data-flag="is_admin" data-cs="${this.esc(u.callsign)}"${u.is_admin ? ' checked' : ''} aria-label="Admin"></td>
                 <td><input type="checkbox" data-flag="infra_team" data-cs="${this.esc(u.callsign)}"${u.infra_team ? ' checked' : ''} aria-label="Infrastructure team"></td>
-                <td><small>${[u.email ? 'e-mail' : '', u.ntfy_topic ? 'ntfy' : ''].filter(Boolean).join(', ') || 'nothing set'}${u.alerts_enabled ? '' : ' (off)'}</small></td>
+                <td><small>${[u.email ? 'e-mail' : '', u.ntfy_topic ? 'ntfy' : '', u.has_discord ? 'Discord' : ''].filter(Boolean).join(', ') || 'nothing set'}${u.alerts_enabled ? '' : ' (off)'}</small></td>
                 <td><small>${this.esc((u.last_login || '').slice(0, 16)) || 'never'}</small></td>
                 <td>${!u.nodes.length ? `<button class="btn btn-small btn-secondary" data-act="delete" data-cs="${this.esc(u.callsign)}">Delete</button>` : ''}</td>
             </tr>`).join('')}</tbody></table></div>

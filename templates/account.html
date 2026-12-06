@@ -41,10 +41,14 @@
                         <input type="checkbox" id="me-show-name"> Show my name next to my callsign on node pages</label>
                     <label>E-mail <input id="me-email" type="email" class="form-input" placeholder="you@example.com"></label>
                     <label>ntfy topic <input id="me-ntfy" class="form-input" placeholder="e.g. w0abc-mesh-alerts"></label>
+                    <label>Discord webhook <input id="me-discord" class="form-input" autocomplete="off" spellcheck="false"
+                        placeholder="https://discord.com/api/webhooks/…"></label>
                     <label class="checkbox-label"><input type="checkbox" id="me-enabled"> Send me alerts</label>
                 </div>
                 <p class="form-hint">Alerts go to every destination you fill in. ntfy: install the ntfy app and subscribe to the
-                    same topic (pick one nobody would guess).</p>
+                    same topic (pick one nobody would guess). Discord: in your server, channel &gt; Edit Channel &gt;
+                    Integrations &gt; Webhooks &gt; New Webhook &gt; Copy Webhook URL, and paste it here. Once saved it is
+                    shown shortened; leave it as it is to keep it, clear it to stop Discord alerts.</p>
                 <div id="me-team"></div>
                 <div class="mh-controls">
                     <button id="me-save" class="btn btn-primary btn-small">Save</button>
