@@ -145,6 +145,18 @@
                 <div id="node-ssh"><p class="loading">Loading...</p></div>
             </section>
 
+            <section class="node-page-section" data-group="links" id="node-babel-section">
+                <h2>Babel Route Costs</h2>
+                <p class="health-footnote">How traffic reaches this node: read live from this node and the nodes up to 3 links
+                    around it (and on the monitor's own path). For each, the way Babel uses now, its total cost, and what every
+                    other way in would cost. Lowest total wins. A cost marked ~ changed while it was being read (a lossy link's
+                    cost swings within seconds). Read-only; takes about 10 s.</p>
+                <div class="report-actions">
+                    <button id="node-babel-btn" class="btn btn-secondary btn-small">Read Babel costs now</button>
+                </div>
+                <div id="node-babel"></div>
+            </section>
+
             <section class="node-page-section" data-group="links">
                 <h2>Recent Link Metrics <label class="header-checkbox wx-inline" title="Overlay NWS rain, temperature and wind on the quality and SNR charts">
                     <input type="checkbox" id="np-weather-toggle"> Weather</label></h2>

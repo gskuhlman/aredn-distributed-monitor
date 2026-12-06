@@ -79,6 +79,7 @@ import node_selftest
 import selftest_history
 import radio_plan
 import hop_loss
+import babel_routes
 import voip
 import voip_session
 import couch_client
@@ -3215,6 +3216,15 @@ def api_hop_loss(name):
     if res.get('error') and not res.get('hops'):
         return jsonify(res), 503 if 'hops' not in res and 'ip' not in res else 502
     return jsonify(res)
+
+
+@app.route('/api/babel-routes/<name>')
+def api_babel_routes(name):
+    """Live Babel route costs into a node from the nodes around it (babel_routes.py)."""
+    if not gateway.is_reachable():
+        return jsonify({'error': gateway.unreachable_message()}), 503
+    res = babel_routes.report(name.lower())
+    return jsonify(res), (404 if res.get('error') else 200)
 
 
 @app.route('/api/dtd-alarms')

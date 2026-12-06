@@ -11,6 +11,7 @@ const NodePage = {
         document.getElementById('node-selftest-btn')?.addEventListener('click', () => this.runSelfTest());
         this.loadLastSelfTest();
         document.getElementById('node-hoploss-btn')?.addEventListener('click', () => this.runHopLoss());
+        document.getElementById('node-babel-btn')?.addEventListener('click', () => this.loadBabelRoutes());
         const traceSource = document.getElementById('trace-source');
         if (traceSource && !traceSource.value) traceSource.value = this.nodeName;
         document.getElementById('trace-run')?.addEventListener('click', () => {
@@ -762,6 +763,44 @@ const NodePage = {
                 <table class="data-table st-table"><thead><tr><th>Hop</th><th>Node</th><th>From the monitor</th><th>Segment, pinged by the hop before</th></tr></thead><tbody>${rows}</tbody></table>`;
         } catch (error) {
             box.innerHTML = `<p class="error">Hop check failed: ${e(error.message)}</p>`;
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    async loadBabelRoutes() {
+        const btn = document.getElementById('node-babel-btn');
+        const box = document.getElementById('node-babel');
+        if (!box) return;
+        const e = v => this.escapeHtml(v == null ? '' : String(v));
+        const link = n => `<a href="/nodes/${encodeURIComponent(n)}#links">${e(n)}</a>`;
+        const cost = (c, approx) => c == null ? '<span class="form-hint">–</span>' : `${approx ? '~' : ''}${e(Math.round(c))}`;
+        if (btn) btn.disabled = true;
+        box.innerHTML = '<p class="loading">Reading the route tables of this node and the nodes around it…</p>';
+        try {
+            const resp = await fetch(`/api/babel-routes/${encodeURIComponent(this.nodeName)}`);
+            const d = await resp.json();
+            if (!resp.ok || d.error) throw new Error(d.error || `HTTP ${resp.status}`);
+            const links = d.links.map(l => `<tr><td>${link(l.node)}</td><td>${e(l.type)}</td><td>${e(l.rxcost)}</td><td>${e(l.txcost)}</td>
+                <td><strong>${cost(l.cost)}</strong>${l.lqm_routable ? '' : ' <span class="form-hint">LQM blocks it</span>'}</td><td>${e(l.routes ?? '')}</td></tr>`).join('');
+            const rows = d.routes.map(r => {
+                const alts = (r.alternatives || []).slice(0, 4).map(a => a.cost == null
+                    ? `<div class="form-hint">via ${e(a.via)}: ${e(a.note || 'no cost')}</div>`
+                    : `<div>via ${e(a.via)}: <strong>${cost(a.cost)}</strong> <span class="form-hint">(${e(a.type)} ${e(Math.round(a.link_cost))})</span>${r.cost != null && a.cost < r.cost ? ' <span class="st-badge st-marginal">cheaper</span>' : ''}</div>`).join('');
+                const via = r.via ? `${link(r.via)} <span class="form-hint">${e(r.via_type || '')} ${cost(r.link_cost)}</span>`
+                    : (r.ref == null ? `<span class="form-hint">${e(r.error || 'no route')}</span>` : `<span class="form-hint">next hop not read (cost from it on: ${e(r.ref)})</span>`);
+                return `<tr class="${r.on_monitor_path ? 'babel-monitor-path' : ''}"><td>${link(r.node)}${r.on_monitor_path ? ' <span class="form-hint">monitor path</span>' : ''}</td>
+                    <td>${e(r.depth ?? '')}</td><td><strong>${cost(r.cost, r.approx)}</strong></td><td>${via}</td><td>${alts}</td></tr>`;
+            }).join('');
+            box.innerHTML = `<p class="form-hint">Read ${e(d.read_at)} in ${e(d.duration_s)} s${d.monitor_path.length ? ` · monitor's path now: ${d.monitor_path.map(e).join(' → ')}` : ''}</p>
+                <h3>This node's Babel links</h3>
+                <table class="data-table st-table"><thead><tr><th>Neighbour</th><th>Type</th><th>rxcost</th><th>txcost</th><th>Link cost</th><th>Routes via</th></tr></thead>
+                <tbody>${links || '<tr><td colspan="6">No links read.</td></tr>'}</tbody></table>
+                <h3>Route cost to ${e(d.node)} from each nearby node</h3>
+                <table class="data-table st-table"><thead><tr><th>From</th><th>Links away</th><th>Total cost</th><th>Babel uses (next hop, link cost)</th><th>Other ways in (total)</th></tr></thead>
+                <tbody>${rows || '<tr><td colspan="5">No routes read.</td></tr>'}</tbody></table>`;
+        } catch (error) {
+            box.innerHTML = `<p class="error">Babel read failed: ${e(error.message)}</p>`;
         } finally {
             if (btn) btn.disabled = false;
         }

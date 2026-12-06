@@ -648,6 +648,10 @@ COL ↔ MMC backbone 5660/40 (from 5640).
       (set with kd0cgn to stop the 2-hour MMC WiFi reset flapping routes). kj0dx-qth-ub and kf9mt-home-litebeam
       reach the mesh only through COL; square-one via the ka0ies-hapac4 tunnel (600) is 952 to rkt-s.
       Option (kf0jcl's / the owners' OK): raise the litebeam link cost until the link is fixed.
+- [x] Node page "Babel Route Costs" (2026-12-06, babel_routes.py, GET /api/babel-routes/<node>): live link costs
+      and every nearby node's route cost into the node, next hop and alternatives.
+- [ ] kf9mt-home-node1's tunnel to kd0cgn-prox has been down since 2026-11-27 (prox side went to 65535, then
+      removed; the node still counts 1 tunnel). kf9mt's nodes reach the mesh only via COL rkt-s until it is back.
 - [ ] Fix n9pno-dstar's longitude: 90.62 should be -90.62.
 - [ ] Check w0gq-mmc-rkt-o13 and w0gq-eoc-rkt-o13 (omnis hearing nothing): channel and SSID.
 - [ ] Afterwards: check RF Stats for an rkt-n ↔ rkt-s link or clients linked to the opposite

@@ -3209,3 +3209,8 @@ tr.site-down td { opacity: 0.65; }
 .st-fail-list { margin: 4px 0 0 16px; padding: 0; font-size: 0.9em; }
 .selftest-page .admin-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #node-hoploss:not(:empty) { margin: 8px 0 12px; }
+
+/* Node page: Babel route costs */
+#node-babel .st-table td:first-child { width: auto; white-space: nowrap; }
+#node-babel tr.babel-monitor-path td { background: var(--bg-tertiary, rgba(127, 127, 127, 0.08)); }
+#node-babel h3 { margin: 12px 0 6px; font-size: 1em; }
