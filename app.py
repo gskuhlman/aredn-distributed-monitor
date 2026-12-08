@@ -160,7 +160,11 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 # Initialize scheduler with eventlet-compatible executor
 # Use a small thread pool since eventlet monkey-patches threading
 executors = {
-    'default': ThreadPoolExecutor(max_workers=3)
+    'default': ThreadPoolExecutor(max_workers=3),
+    # The network scan has its own worker: behind long jobs in the shared pool
+    # (SSH, Route Watch, iPerf) its one-shot job was dropped as missed after
+    # the 60 s grace and nothing re-armed it (no scans 12:33-18:54 on 2026-12-07).
+    'scan': ThreadPoolExecutor(max_workers=1),
 }
 job_defaults = {
     'coalesce': True,  # Combine multiple pending executions into one
@@ -271,9 +275,48 @@ def schedule_next_network_scan(delay_seconds=None):
         'date',
         run_date=run_at,
         id='network_scan',
-        replace_existing=True
+        replace_existing=True,
+        executor='scan',
+        misfire_grace_time=None,   # run however late; a missed one-shot would end the chain
     )
+    scan_state['next_scan_at'] = run_at
     logger.info(f"Next automatic scan scheduled for {run_at.isoformat(timespec='seconds')}")
+
+
+SCAN_WATCHDOG_GRACE_S = 300
+_scan_watchdog_state = {'stuck_logged': False}
+
+
+def scan_watchdog():
+    """Every 5 min: re-arm automatic scans when no scan is running and none is
+    booked (or the booked one is long overdue), so scanning can't stop for good.
+    A scan running far too long is logged once (not restarted: it may finish)."""
+    if not auto_scan_enabled():
+        return None
+    now = datetime.now()
+    interval = get_poll_interval_seconds()
+    if scan_state['is_scanning']:
+        started = scan_state.get('scan_started_at')
+        if started and (now - started).total_seconds() > max(1800, 4 * interval):
+            if not _scan_watchdog_state['stuck_logged']:
+                _scan_watchdog_state['stuck_logged'] = True
+                database.log_event('scan_stuck', None,
+                                   f"Network scan running since {started:%H:%M} and not finished", 'warning')
+            return 'stuck'
+        return None
+    _scan_watchdog_state['stuck_logged'] = False
+    job = scheduler.get_job('network_scan')
+    due = getattr(job, 'next_run_time', None) if job else None
+    if due is not None and (now - due.replace(tzinfo=None)).total_seconds() < SCAN_WATCHDOG_GRACE_S:
+        return None
+    finished = scan_state.get('last_scan_finished')
+    if job is None and finished and (now - finished).total_seconds() < interval + SCAN_WATCHDOG_GRACE_S:
+        return None
+    logger.warning("Scan watchdog: no automatic scan booked; scheduling one now")
+    database.log_event('scan_rearmed', None,
+                       'Automatic scans had stopped (no scan booked); the watchdog started them again', 'warning')
+    schedule_next_network_scan(delay_seconds=5)
+    return 'rearmed'
 
 
 def scheduled_scan():
@@ -293,6 +336,7 @@ def scheduled_scan():
             socketio.sleep(wait_time)
 
     scan_state['is_scanning'] = True
+    scan_state['scan_started_at'] = datetime.now()
 
     # Notify clients that scan is starting
     socketio.emit('scan_started', {'timestamp': datetime.now().isoformat()})
@@ -4449,6 +4493,7 @@ def start_scheduler():
     # Network scans are scheduled one at a time and re-armed after each scan completes.
     if auto_scan_enabled():
         schedule_next_network_scan(delay_seconds=5)
+    scheduler.add_job(scan_watchdog, 'interval', minutes=5, id='scan_watchdog', replace_existing=True)
 
     # RF Stats jobs (if enabled)
     if config.RF_STATS_ENABLED:
