@@ -3038,6 +3038,7 @@ tr.site-down td { opacity: 0.65; }
 .sn-editor .sn-text { flex: 1 1 320px; min-width: 200px; }
 .sn-banner.sn-info { background: #eaf2f8; border-color: #aed6f1; color: #1b4f72; }
 .wall-notes { background: #1b4f72; }
+.acct-mesh-url { margin: 4px 0 12px; overflow-wrap: anywhere; }
 .acct-grid { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 6px 0; }
 .acct-grid label { display: flex; flex-direction: column; gap: 2px; font-size: .9em; }
 .acct-grid .checkbox-label { flex-direction: row; align-items: center; }

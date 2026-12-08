@@ -1210,9 +1210,15 @@ def _need_admin():
     return jsonify({'error': 'That needs an admin', 'admin_required': True}), 403
 
 
+def mesh_base_url():
+    """The monitor's address on the mesh (Notifications > Escalation "ack base URL"), else this request's host."""
+    cfg = notify.get_config() or {}
+    return ((cfg.get('escalation') or {}).get('ack_base_url') or '').rstrip('/') or request.host_url.rstrip('/')
+
+
 @app.route('/account')
 def account_page():
-    return render_template('account.html')
+    return render_template('account.html', mesh_url=mesh_base_url())
 
 
 @app.route('/api/me', methods=['GET', 'PATCH'])
@@ -1297,9 +1303,7 @@ def api_user_setup_link(callsign):
     token, expires, error = users.create_setup_link(callsign)
     if error:
         return jsonify({'error': error}), 400
-    cfg = notify.get_config() or {}
-    base = ((cfg.get('escalation') or {}).get('ack_base_url') or '').rstrip('/') or request.host_url.rstrip('/')
-    return jsonify({'url': f'{base}/setup/{token}', 'expires': expires})
+    return jsonify({'url': f'{mesh_base_url()}/setup/{token}', 'expires': expires})
 
 
 @app.route('/setup/<token>', methods=['GET', 'POST'])
