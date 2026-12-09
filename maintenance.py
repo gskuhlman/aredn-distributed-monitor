@@ -222,7 +222,7 @@ def create_window(data, now=None):
                     'whole mesh' if scope == 'all' else ', '.join(nodes))
             change = change_log.add_change(
                 target, f"Maintenance ({what}): {note or 'planned work'}", 'other',
-                _fmt(start), None, author)
+                _fmt(start), None, author, allow_future=True)
             change_id = change.get('id') if change else None
 
     with database.get_connection() as conn:

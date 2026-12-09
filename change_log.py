@@ -83,13 +83,14 @@ EARLIEST = datetime(2015, 1, 1)          # nothing on the mesh is older than ARE
 FUTURE_SLACK = timedelta(minutes=10)     # clock skew between browser and server
 
 
-def _checked_time(value, now=None):
-    """Parse and sanity-check a change time. Raises ValueError."""
+def _checked_time(value, now=None, allow_future=False):
+    """Parse and sanity-check a change time. Raises ValueError. allow_future
+    is for planned changes (a scheduled maintenance window's entry)."""
     when = _parse_ts(value)
     if not when:
         raise ValueError('time must look like YYYY-MM-DD HH:MM (a real date and time)')
     now = now or datetime.now()
-    if when > now + FUTURE_SLACK:
+    if not allow_future and when > now + FUTURE_SLACK:
         raise ValueError(f"time {when.strftime('%Y-%m-%d %H:%M')} is in the future")
     if when < EARLIEST:
         raise ValueError(f"time {when.strftime('%Y-%m-%d %H:%M')} is before {EARLIEST.year}")
@@ -260,8 +261,9 @@ def get_change(change_id):
 
 
 def add_change(node_name, description, category='other', timestamp=None,
-               peer_node=None, author=None, origin='user'):
-    """Record a manual change. Raises ValueError on bad input."""
+               peer_node=None, author=None, origin='user', allow_future=False):
+    """Record a manual change. Raises ValueError on bad input. allow_future
+    lets a scheduled maintenance window log its planned start time."""
     origin = (origin or 'user').strip().lower()
     if origin not in ORIGINS:
         raise ValueError(f'source must be one of {", ".join(ORIGINS)}')
@@ -271,7 +273,7 @@ def add_change(node_name, description, category='other', timestamp=None,
     category = (category or 'other').strip().lower()
     if category not in CATEGORIES:
         raise ValueError(f'category must be one of {", ".join(CATEGORIES)}')
-    when = _checked_time(timestamp) if timestamp else datetime.now()
+    when = _checked_time(timestamp, allow_future=allow_future) if timestamp else datetime.now()
     peer_node = (peer_node or '').strip().lower() or None
     with database.get_connection() as conn:
         cursor = conn.cursor()
@@ -298,8 +300,12 @@ def update_change(change_id, category=None, description=None, peer_node=None, or
     if timestamp is not None and str(timestamp).strip():
         if (change.get('origin') or 'user') != 'user':
             raise ValueError('only entries entered by a user can have their time changed')
-        new_time = _checked_time(timestamp).strftime(TS_FMT)
-        if new_time != change['timestamp']:
+        parsed = _parse_ts(timestamp)
+        unchanged = parsed is not None and parsed.strftime(TS_FMT) == change['timestamp']
+        # An unchanged time is never re-checked, so a planned (future)
+        # maintenance entry can still have its text edited.
+        new_time = None if unchanged else _checked_time(timestamp).strftime(TS_FMT)
+        if new_time and new_time != change['timestamp']:
             sets.append('timestamp = ?'); params.append(new_time)
         else:
             new_time = None
