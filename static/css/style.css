@@ -3233,3 +3233,9 @@ tr.site-down td { opacity: 0.65; }
 /* Weekly report: node and RF link tables */
 #wr-tables h4 { margin: 14px 0 6px; }
 .wr-table td:not(:first-child):not(:nth-child(2)) { text-align: right; }
+
+/* Admin > Inventory (inventory.js) */
+.table-scroll-wrapper .info-table.inv-table td { white-space: normal; vertical-align: top; font-size: .85rem; }
+.inv-table td:nth-child(2) { min-width: 180px; }
+.inv-table tr.inv-callsign th { text-align: left; background: rgba(36, 113, 163, .08); }
+#inventory-panel h4 { margin: 18px 0 6px; }

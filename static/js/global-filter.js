@@ -163,6 +163,16 @@ const GlobalFilter = {
                 gf.put('chg-hours', st.hours, live);
                 gf.put('chg-search', st.q, true, 'input');
             }
+        },
+        inventory: {
+            uses: { nodes: true, nb: true, search: true },
+            note: 'Inventory rows that match no monitor node (switches, planned nodes) show except under Selected.',
+            set(st, live, gf) {
+                if (typeof Inventory === 'undefined') return;
+                Inventory.scope = gf.scope(st);
+                Inventory.search = st.q || '';
+                if (live) Inventory.load();
+            }
         }
         // sites, planning, maintenance, notifications: no filters (bar hidden)
     },

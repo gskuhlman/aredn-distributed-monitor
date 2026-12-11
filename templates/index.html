@@ -80,6 +80,7 @@
                             <div class="nav-group-title">Admin</div>
                             <button class="tab-btn" data-tab="maintenance">Maintenance</button>
                             <button class="tab-btn" data-tab="notifications">Notifications</button>
+                            <button class="tab-btn" data-tab="inventory" title="Club node inventory: serial numbers, addresses, owners (admins)">Inventory</button>
                             <button class="tab-btn" data-tab="settings" title="Starting node, scan interval, retention, scan boundaries">Scanning settings</button>
                             <a class="nav-link" href="/account">Account &amp; my alerts, users</a>
                             <a class="nav-link" href="/admin">Login, database, SSH, collectors</a>
@@ -1009,6 +1010,18 @@
                             <!-- end Cleanup -->
                         </div>
                     </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inventory View (Admin, inventory.js, node_inventory.py): admins only -->
+            <div id="inventory-view" class="view-container">
+                <div class="nodes-container">
+                    <div class="diag-scroll">
+                        <div class="diag-section" id="inventory-section">
+                            <h3>Inventory <small class="form-hint">monitor nodes with the club's node inventory spreadsheet, by location then callsign</small></h3>
+                            <div id="inventory-panel"><p class="log-empty">Loading…</p></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2324,6 +2337,7 @@
     <script src="{{ url_for('static', filename='js/ticker.js') }}"></script>
     <script src="{{ url_for('static', filename='js/tape.js') }}"></script>
     <script src="{{ url_for('static', filename='js/incidents.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/inventory.js') }}"></script>
     <script src="{{ url_for('static', filename='js/syslog.js') }}"></script>
     <script src="{{ url_for('static', filename='js/mute-controls.js') }}"></script>
     <script src="{{ url_for('static', filename='js/services-catalog.js') }}"></script>

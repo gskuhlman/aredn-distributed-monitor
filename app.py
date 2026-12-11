@@ -1405,8 +1405,8 @@ def api_status_notes():
 
 
 def _inventory_hidden():
-    """Serial numbers and purchasers' names: only for a logged-in user (or when no login is set up)."""
-    return auth.enabled() and not auth.logged_in()
+    """Serial numbers, purchasers' names and owners' contacts: admins only (or no login set up)."""
+    return not auth.is_admin()
 
 
 @app.route('/api/node-inventory/<name>')
@@ -1424,6 +1424,14 @@ def api_node_inventory_all():
     if _inventory_hidden():
         return jsonify({'hidden': True})
     return jsonify(node_inventory.summary())
+
+
+@app.route('/api/inventory')
+def api_inventory_report():
+    """Admin > Inventory page: nodes in `scope` with their sheet rows, by location then callsign."""
+    if _inventory_hidden():
+        return jsonify({'hidden': True})
+    return jsonify(node_inventory.report(request.args.get('scope') or 'all'))
 
 
 @app.route('/api/node-inventory/import', methods=['POST'])

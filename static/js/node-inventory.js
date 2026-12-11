@@ -2,7 +2,7 @@
  * Node page "Inventory": this node's row from the club's node inventory
  * spreadsheet (node_inventory.py): owner, device / antenna serial numbers,
  * model, antenna, location, height, channel, addresses, notes. Shown only to
- * a logged-in user; admins can upload a new CSV export (replaces every row).
+ * admins, who can also upload a new CSV export (replaces every row).
  */
 const NodeInventory = {
     FIELDS: [
@@ -22,7 +22,7 @@ const NodeInventory = {
             return;
         }
         if (d.hidden) {
-            el.innerHTML = '<p class="log-empty">Log in to see the inventory (serial numbers are private).</p>';
+            el.innerHTML = '<p class="log-empty">The inventory is for admins only (serial numbers are private).</p>';
             return;
         }
         const it = d.item;

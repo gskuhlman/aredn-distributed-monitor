@@ -1,8 +1,8 @@
 """
 Node inventory: the club's equipment spreadsheet ("EIEDN Node Inventory -
-Production", exported as CSV) shown on each node's page: owner, device and
-antenna serial numbers, model, antenna, location, height, channel, mesh and
-LAN addresses and notes.
+Production", exported as CSV) shown on each node's page (Inventory card) and
+on the Admin > Inventory page: owner, device and antenna serial numbers,
+model, antenna, location, height, channel, mesh and LAN addresses and notes.
 
 The sheet is the source of truth: each import replaces every stored row.
 Rows without a Node Name (blank spacer rows, free-text notes) are skipped.
@@ -10,8 +10,8 @@ A sheet row belongs to a monitor node with the same name, or else to the
 node whose polled IP is the row's mesh or LAN address (the sheet's names can
 differ from the hostnames, e.g. W0GQ-COL-RKT-S120-E is w0gq-col-rkt-e).
 
-Serial numbers and purchasers' names are private: the API returns them only
-to a logged-in user (app.py). The data lives in the local SQLite table
+Serial numbers, purchasers' names and owners' contacts are private: the API
+returns them only to admins (app.py). The data lives in the local SQLite table
 `node_inventory`, never in the repository, and is never replicated.
 
 Import: POST /api/node-inventory/import (admin, CSV upload), or
@@ -193,6 +193,117 @@ def for_node(name):
         if r['node_name'] not in names and ip in (r['mesh_address'], r['lan_address']):
             return r
     return None
+
+
+def _owner_contact(user, desc, notes):
+    """E-mail / phone found for a node: its owner's account, its description, notes on it."""
+    import hygiene
+    out = []
+    if user and user.get('email'):
+        out.append(user['email'])
+    for text in [desc or ''] + notes:
+        out.extend(m.group(0) for m in hygiene.CONTACT.finditer(text))
+    return list(dict.fromkeys(c.strip() for c in out if c.strip()))
+
+
+def report(scope='all'):
+    """Admin > Inventory page: every node in scope (reports.resolve_scope) with its
+    sheet row, grouped by location then callsign. Sheet rows that match no monitor
+    node (switches, planned nodes) are listed too, except for the Selected scopes."""
+    import notes as notes_mod
+    import reports
+    import users
+    ensure_tables()
+    users.ensure_tables()
+    notes_mod.ensure_tables()
+    site_names = database.get_site_names()
+    with database.get_connection() as conn:
+        allowed = reports.resolve_scope(conn, scope)
+        conn.row_factory = None
+        cur = conn.execute('SELECT * FROM nodes')
+        keys = [d[0] for d in cur.description]
+        nodes = {r[keys.index('name')]: dict(zip(keys, r)) for r in cur.fetchall()}
+        infra = dict(conn.execute('SELECT node_name, site FROM infrastructure_nodes'))
+        macs, mesh = {}, {}
+        for target, mac, ip in conn.execute(
+                """SELECT target_node, mac_address, canonical_ip FROM links ORDER BY last_seen DESC"""):
+            if mac:
+                macs.setdefault(target, [])
+                if mac.lower() not in macs[target]:
+                    macs[target].append(mac.lower())
+            if ip and ip.startswith('10.'):
+                mesh.setdefault(target, ip)
+        try:
+            for name, ip in conn.execute('SELECT LOWER(name), ip FROM mesh_hosts ORDER BY last_seen'):
+                if name in nodes and ip:
+                    mesh.setdefault(name, ip)
+        except Exception:
+            pass
+        notes = {}
+        for name, text in conn.execute("SELECT node_name, text FROM notes WHERE target_type = 'node'"):
+            notes.setdefault(name, []).append(text)
+        ucols = [d[1] for d in conn.execute('PRAGMA table_info(users)')]
+        accounts = {r[0]: dict(zip(ucols, r)) for r in conn.execute('SELECT * FROM users')}
+        sheet = _all_rows(conn)
+        names, by_ip = _monitor_nodes(conn)
+
+    by_node, loose = {}, []
+    for r in sheet:
+        m = _match(r, names, by_ip)
+        if m and m not in by_node:
+            by_node[m] = r
+        else:
+            loose.append(r)
+
+    def row(name, n, inv):
+        n = n or {}
+        inv = inv or {}
+        cs = users.callsign_of(name) or users.callsign_of(inv.get('node_name')) or ''
+        user = accounts.get(cs)
+        site = infra.get(name)
+        location = inv.get('location') or (site_names.get(site, site) if site else None) or 'No location'
+        return {
+            'node': name if n else None, 'sheet_name': inv.get('node_name'),
+            'callsign': cs.upper() or 'Other', 'location': location,
+            'description': n.get('description'), 'is_active': n.get('is_active'), 'last_seen': n.get('last_seen'),
+            'infrastructure': name in infra,
+            'mesh_ip': mesh.get(name) or inv.get('mesh_address'),
+            'lan_ip': n.get('ip') or inv.get('lan_address'),
+            'macs': macs.get(name, []),
+            'device_serial': inv.get('device_serial'), 'antenna_serial': inv.get('antenna_serial'),
+            'channel': n.get('rf_channel'), 'frequency': n.get('rf_frequency'), 'chanbw': n.get('rf_chanbw'),
+            'rf_status': n.get('rf_status'), 'sheet_channel': inv.get('channel'),
+            'lat': n.get('lat'), 'lon': n.get('lon'),
+            'owner_name': (user or {}).get('name') or None,
+            'contact': _owner_contact(user, n.get('description'), notes.get(name, [])),
+            'model': n.get('model') or inv.get('model'), 'sheet_model': inv.get('model'),
+            'ownership': inv.get('ownership'),
+            'antenna': inv.get('antenna') or n.get('antenna_desc'), 'antenna_desc': n.get('antenna_desc'),
+            'height': inv.get('height'), 'notes': inv.get('notes'), 'in_sheet': bool(inv),
+        }
+
+    rows = [row(name, nodes[name], by_node.get(name))
+            for name in nodes if allowed is None or name in allowed]
+    if not scope.startswith('selected'):
+        rows += [row(r['node_name'], None, r) for r in loose]
+
+    groups = {}
+    for r in rows:
+        groups.setdefault(r['location'], {}).setdefault(r['callsign'], []).append(r)
+    out = []
+    for loc in sorted(groups, key=lambda k: (k == 'No location', k.lower())):
+        calls = groups[loc]
+        out.append({'location': loc, 'callsigns': [
+            {'callsign': cs, 'rows': sorted(calls[cs], key=lambda x: x['node'] or x['sheet_name'] or '')}
+            for cs in sorted(calls, key=lambda c: (c == 'Other', c))]})
+    return {
+        'scope': scope, 'groups': out, 'count': len(rows),
+        'in_sheet': sum(1 for r in rows if r['in_sheet']),
+        'not_in_sheet': sum(1 for r in rows if not r['in_sheet']),
+        'sheet_only': sum(1 for r in rows if not r['node']),
+        'imported_at': sheet[0]['imported_at'] if sheet else None,
+        'source': sheet[0]['source'] if sheet else None,
+    }
 
 
 def main(argv):
