@@ -335,6 +335,11 @@ TABLES = {
     'notes': ('Records', 'Free notes on a node, link or site.', {}),
     'suppressions': ('Records', 'Alarms muted for a node/link, with a reason and review date.', {}),
     'status_notes': ('Records', 'Notices shown on the status page.', {}),
+    'node_inventory': ('Records', 'The club equipment spreadsheet (EIEDN Node Inventory), one row per device, '
+                       'replaced on each import. SENSITIVE: serial numbers and purchasers\' names.', {
+        'node_name': 'name in the sheet, lower case (may differ from the monitor hostname; matched by IP too)',
+        'device_serial': 'SENSITIVE', 'antenna_serial': 'SENSITIVE', 'notes': 'SENSITIVE: may name purchasers',
+        'source': 'file name imported'}),
     'rollouts': ('Records', 'Channel-plan rollouts.', {}),
     'rollout_steps': ('Records', 'Ordered steps of a channel-plan rollout.', {
         'old_frequency': 'MHz', 'new_frequency': 'MHz', 'old_chanbw': 'MHz', 'new_chanbw': 'MHz'}),

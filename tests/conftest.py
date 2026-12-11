@@ -30,7 +30,7 @@ TABLE_FLAGS = ('notes', 'push_monitors', 'rollout', 'change_verdict', 'service_c
                'link_alerts', 'phones', 'rollup', 'audit', 'incidents', 'suppressions', 'acks', 'degradation',
                'storm', 'tunnels', 'call_quality', 'iface_traffic', 'services_catalog', 'syslog_rx', 'node_clock',
                'pbx_status', 'users', 'user_alerts', 'status_notes', 'firmware_plan', 'monthly',
-               'finding_times', 'deleted_nodes', 'dtd_ping', 'selftest_history', 'radio_plan')
+               'finding_times', 'deleted_nodes', 'dtd_ping', 'selftest_history', 'radio_plan', 'node_inventory')
 
 
 def ts(minutes_ago=0):

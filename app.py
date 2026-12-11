@@ -58,6 +58,7 @@ import power_steps
 import users
 import user_alerts
 import status_notes
+import node_inventory
 import path_view
 import spof
 import site_dashboard
@@ -1401,6 +1402,44 @@ def api_status_notes():
     if auth.is_admin():
         out['all'] = status_notes.upcoming_and_active()
     return jsonify(out)
+
+
+def _inventory_hidden():
+    """Serial numbers and purchasers' names: only for a logged-in user (or when no login is set up)."""
+    return auth.enabled() and not auth.logged_in()
+
+
+@app.route('/api/node-inventory/<name>')
+def api_node_inventory(name):
+    """Node page Inventory card. 200 with `hidden` (not 401, so no login box pops up on every visit)."""
+    if _inventory_hidden():
+        return jsonify({'hidden': True})
+    s = node_inventory.summary()
+    return jsonify({'item': node_inventory.for_node(name), 'imported_at': s['imported_at'],
+                    'source': s['source'], 'count': s['count']})
+
+
+@app.route('/api/node-inventory')
+def api_node_inventory_all():
+    if _inventory_hidden():
+        return jsonify({'hidden': True})
+    return jsonify(node_inventory.summary())
+
+
+@app.route('/api/node-inventory/import', methods=['POST'])
+def api_node_inventory_import():
+    """Admin (auth.guard): CSV upload (form field `file`) or JSON {text, source?}. Replaces the inventory."""
+    upload = request.files.get('file')
+    if upload:
+        text = upload.read().decode('utf-8-sig', errors='replace')
+        source = upload.filename
+    else:
+        body = request.get_json(silent=True) or {}
+        text, source = body.get('text') or '', body.get('source')
+    result, error = node_inventory.import_csv(text, source=source)
+    if error:
+        return jsonify({'error': error}), 400
+    return jsonify(result)
 
 
 @app.route('/api/status-notes/<int:note_id>', methods=['DELETE'])

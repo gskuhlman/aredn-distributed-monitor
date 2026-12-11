@@ -94,6 +94,12 @@
                 <div id="node-summary"></div>
             </section>
 
+            <!-- Club equipment inventory (node_inventory.py, node-inventory.js); logged-in users only -->
+            <section class="node-page-section" data-group="overview">
+                <h2>Inventory <small class="form-hint">from the club's node inventory spreadsheet</small></h2>
+                <div id="node-inventory"><p class="loading">Loading...</p></div>
+            </section>
+
             <section class="node-page-section" data-group="overview" id="node-map-section" hidden>
                 <h2>Location <small id="node-map-note" class="form-hint"></small></h2>
                 <div id="node-map" class="node-mini-map"></div>
@@ -374,6 +380,7 @@
     <script src="{{ url_for('static', filename='js/node-extras.js') }}"></script>
     <script src="{{ url_for('static', filename='js/channel-map.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-prom.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/node-inventory.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-ssh.js') }}"></script>
     <script src="{{ url_for('static', filename='js/node-traffic.js') }}"></script>
     <script src="{{ url_for('static', filename='js/r7-util.js') }}"></script>
