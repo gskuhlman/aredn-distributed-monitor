@@ -356,7 +356,7 @@ SSH_USER = os.environ.get("SSH_USER", "root")
 SSH_NODES = os.environ.get("SSH_NODES", "")              # extra nodes besides infrastructure, comma separated
 SSH_TIMEOUT_SECONDS = env_int("SSH_TIMEOUT_SECONDS", 60)
 SSH_CONNECT_TIMEOUT_SECONDS = env_int("SSH_CONNECT_TIMEOUT_SECONDS", 10)
-SSH_INTERVAL_MINUTES = env_int("SSH_INTERVAL_MINUTES", 15)
+SSH_INTERVAL_MINUTES = env_int("SSH_INTERVAL_MINUTES", 30)
 SSH_SLOW_HOURS = env_int("SSH_SLOW_HOURS", 24)
 SSH_RETRY_HOURS = env_int("SSH_RETRY_HOURS", 6)
 SSH_SNAPSHOT_KEEP = env_int("SSH_SNAPSHOT_KEEP", 7)
@@ -441,6 +441,10 @@ SYSLOG_PULL_MINUTES = env_int("SYSLOG_PULL_MINUTES", 15)
 # COMMDECK_LOGS_MINUTES into the Node Logs store (source 'commdeck'); 0 = off.
 COMMDECK_URL = os.environ.get("COMMDECK_URL", "http://meshnoc-nm5pb-lin01.local.mesh").rstrip("/")
 COMMDECK_LOGS_MINUTES = env_int("COMMDECK_LOGS_MINUTES", 5)
+# Fast SSH runs skip reading the log of nodes CommDeck already collects
+# (a CommDeck line within COMMDECK_FRESH_MINUTES); slow runs still read it.
+SSH_LOGREAD_SKIP_COMMDECK = env_bool("SSH_LOGREAD_SKIP_COMMDECK", True)
+COMMDECK_FRESH_MINUTES = env_int("COMMDECK_FRESH_MINUTES", 60)
 # The authenticated CommDeck syslog API (cursor paging, real levels, every
 # record): used when a token and the CA certificate are present in
 # COMMDECK_DIR (default <data folder>/commdeck: `token`, and any `*.crt`),

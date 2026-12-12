@@ -241,3 +241,45 @@ def test_pull_logs_on_request(mesh, monkeypatch, tmp_path):
     assert sc.pull_logs('w0aa-x', now=now + timedelta(seconds=90))['ok'] and len(calls) == 2
     with database.get_connection() as conn:
         assert conn.execute("SELECT logread_at FROM ssh_status WHERE node_name = 'w0aa-x'").fetchone()[0]
+
+
+def _commdeck_line(node, t, program, message):
+    import syslog_rx
+    syslog_rx.ensure_tables()
+    syslog_rx.store([{'received_at': t.strftime(sc.TS_FMT), 'node_time': t.strftime(sc.TS_FMT), 'node_name': node,
+                      'host': node, 'program': program, 'pid': 1, 'message': message, 'severity': 3,
+                      'source': 'commdeck'}])
+
+
+def test_fast_runs_skip_logread_for_nodes_commdeck_covers(ssh):
+    # NM5PB 2026-12-12: don't copy over SSH the logs CommDeck already collects.
+    now = datetime.now()
+    sc.collect_node('w0aa-eoc-dish', slow=False, now=now)
+    assert 'logread' in ssh.calls[-1]                          # never read: due
+    _commdeck_line('w0aa-mmc-dish', now - timedelta(minutes=5), 'kernel', 'hello')
+    _commdeck_line('w0aa-eoc-dish', now - timedelta(minutes=5), 'kernel', 'hello')
+    assert sc.commdeck_nodes(now) == {'w0aa-eoc-dish', 'w0aa-mmc-dish'}
+    with database.get_connection() as conn:
+        conn.execute("UPDATE ssh_status SET logread_at = NULL, last_try = NULL WHERE node_name = 'w0aa-eoc-dish'")
+    sc.collect_node('w0aa-eoc-dish', slow=False, now=now + timedelta(minutes=31))
+    assert 'logread' not in ssh.calls[-1] and 'station dump' in ssh.calls[-1]
+    # Slow runs still read it; a stale CommDeck feed means we read it again.
+    assert 'logread' in sc.node_script(True, logread=False)
+    assert sc.commdeck_nodes(now + timedelta(minutes=120)) == set()
+    sc.config.SSH_LOGREAD_SKIP_COMMDECK, old = False, sc.config.SSH_LOGREAD_SKIP_COMMDECK
+    try:
+        assert sc.commdeck_nodes(now) == set()
+    finally:
+        sc.config.SSH_LOGREAD_SKIP_COMMDECK = old
+
+
+def test_log_findings_use_commdeck_lines_for_covered_nodes(ssh):
+    now = datetime.now()
+    _commdeck_line('w0aa-eoc-dish', now - timedelta(minutes=30), 'kernel',
+                   'ath10k_pci 0000:01:00.0: firmware crashed!')
+    _commdeck_line('w0aa-eoc-dish', now - timedelta(days=2), 'kernel', 'ath10k_pci 0000:01:00.0: firmware crashed!')
+    _commdeck_line('w0aa-eoc-dish', now - timedelta(minutes=20), 'babeld', 'babeld exiting')
+    found = {f['label']: f for f in sc.log_findings(24, {'w0aa-eoc-dish'})}
+    assert found['radio firmware crash']['count'] == 1           # the 2-day-old line is left out
+    assert 'Babel restart' in found
+    assert sc.log_findings(24, {'w0aa-mmc-dish'}) == []

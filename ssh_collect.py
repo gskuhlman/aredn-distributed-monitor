@@ -59,6 +59,7 @@ import logging
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -586,6 +587,24 @@ def logread_minutes():
     return max(LOGREAD_MIN_MINUTES, int(config.SYSLOG_PULL_MINUTES or LOGREAD_MIN_MINUTES))
 
 
+def commdeck_nodes(now=None):
+    """Nodes whose log CommDeck (NM5PB's collector) already holds: a line
+    pulled from it within COMMDECK_FRESH_MINUTES. Fast SSH runs don't read
+    their log (no duplicate collection, at NM5PB's request 2026-12-12); slow
+    runs still do, and log_findings() reads their CommDeck lines instead.
+    Empty when SSH_LOGREAD_SKIP_COMMDECK is off."""
+    if not config.SSH_LOGREAD_SKIP_COMMDECK:
+        return set()
+    since = ((now or datetime.now()) - timedelta(minutes=config.COMMDECK_FRESH_MINUTES)).strftime(TS_FMT)
+    try:
+        with database.get_connection() as conn:
+            return {r[0] for r in conn.execute(
+                "SELECT DISTINCT node_name FROM syslog_messages WHERE source = 'commdeck' AND received_at >= ?",
+                (since,)) if r[0]}
+    except sqlite3.OperationalError:     # no syslog table yet
+        return set()
+
+
 def logread_due(st, now):
     at = st.get('logread_at')
     return not at or datetime.strptime(at, TS_FMT) <= now - timedelta(minutes=logread_minutes())
@@ -724,7 +743,7 @@ def collect_node(node, slow=None, manual=False, now=None):
         return {'node': node, 'ok': False, 'skipped': True, 'error_kind': st['error_kind'], 'error': st['error']}
     slow = _slow_due(st, now) if slow is None else slow
     fw_try = read_fw_stats(st, slow, now)
-    log_try = slow or logread_due(st, now)
+    log_try = slow or (logread_due(st, now) and node not in commdeck_nodes(now=now))
     try:
         code, out, err = _run_ssh(node, node_script(slow, fw_stats=fw_try, logread=log_try))
     except subprocess.TimeoutExpired:
@@ -1090,17 +1109,29 @@ def log_findings(hours=24, nodes=None):
     within `hours`: [{node, label, severity, count, last, lines}]."""
     ensure_tables()
     since = datetime.now() - timedelta(hours=hours)
+    covered = commdeck_nodes()
     out = []
     with database.get_connection() as conn:
         snaps = conn.execute('''SELECT s.node_name, s.text FROM ssh_snapshots s
                                 JOIN (SELECT node_name, MAX(id) AS id FROM ssh_snapshots WHERE kind = 'logread'
                                       GROUP BY node_name) n ON n.id = s.id''').fetchall()
-    for r in snaps:
-        if nodes is not None and r['node_name'] not in nodes:
+        texts = [(r['node_name'], [(_logread_time(x), x) for x in (r['text'] or '').splitlines()])
+                 for r in snaps if r['node_name'] not in covered]
+        # Nodes CommDeck covers: their stored log lines (any source) in the window.
+        for node in sorted(covered):
+            if nodes is not None and node not in nodes:
+                continue
+            rows = conn.execute('''SELECT COALESCE(node_time, received_at) t, program, pid, message
+                                    FROM syslog_messages WHERE node_name = ? AND COALESCE(node_time, received_at) >= ?
+                                    ORDER BY t''', (node, since.strftime(TS_FMT))).fetchall()
+            texts.append((node, [(datetime.strptime(r[0][:19], TS_FMT),
+                                  f"{r[0]} {r[1] or ''}{'[' + str(r[2]) + ']' if r[2] else ''}: {r[3] or ''}")
+                                 for r in rows]))
+    for node, lines_in in texts:
+        if nodes is not None and node not in nodes:
             continue
         found = {}
-        for line in (r['text'] or '').splitlines():
-            t = _logread_time(line)
+        for t, line in lines_in:
             if t is None or t < since or LOG_BENIGN.search(line):
                 continue
             for label, sev, pat in LOG_PATTERNS:
@@ -1108,7 +1139,7 @@ def log_findings(hours=24, nodes=None):
                     found.setdefault((label, sev), []).append(line.strip())
                     break
         for (label, sev), lines in found.items():
-            out.append({'node': r['node_name'], 'label': label, 'severity': sev, 'count': len(lines),
+            out.append({'node': node, 'label': label, 'severity': sev, 'count': len(lines),
                         'last': lines[-1][:300], 'lines': lines[-5:]})
     return out
 
