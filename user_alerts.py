@@ -34,7 +34,7 @@ import users
 
 logger = logging.getLogger(__name__)
 
-SERVICE_EVENTS = ('service_down', 'service_restored')
+SERVICE_EVENTS = ('service_down', 'service_restored', 'service_unadvertised')
 PUSH_EVENTS = ('push_down', 'push_restored')   # push_monitors.py: to the monitor's owner
 INFRA_GROUPS = {
     'nodes': ('node_offline', 'node_online', 'node_reboot', 'node_degraded', 'node_clock_skew', 'node_clock_ok',

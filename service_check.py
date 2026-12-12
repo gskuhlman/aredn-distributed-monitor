@@ -487,8 +487,9 @@ def run(now=None, force=False):
     eff = {k: effective(stored.get(k)) for k in advertised}
     seen = {k: s for k, s in advertised.items() if (muted.get(k) or {}).get('mode') != 'ignore'
             and (force or due(states.get(k), eff[k], now))}
+    gone = _drop_unadvertised(states, advertised, muted, now)
     if not seen:
-        return {'events': [], 'aborted': None, 'checked': 0}
+        return {'events': gone, 'aborted': None, 'checked': 0}
     # Asked only when something is due (the job ticks every minute).
     if not gateway.is_reachable():
         return {'events': [], 'aborted': 'starting node unreachable'}
@@ -537,9 +538,6 @@ def run(now=None, force=False):
         conn.executemany('''INSERT OR REPLACE INTO service_checks (node_name, service_name, link, kind, ok,
                                 fail_count, alarm, since, last_check, last_ok, last_error, last_ms, checks, oks)
                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', rows)
-        # Services no longer advertised are dropped.
-        stale = [k for k in states if k not in advertised]
-        conn.executemany('DELETE FROM service_checks WHERE node_name = ? AND service_name = ?', stale)
         conn.executemany('''INSERT INTO service_check_daily (day, node_name, service_name, checks, oks, ms_total)
                             VALUES (?, ?, ?, 1, ?, ?)
                             ON CONFLICT(day, node_name, service_name) DO UPDATE SET
@@ -551,11 +549,44 @@ def run(now=None, force=False):
                      ((now - timedelta(hours=config.HISTORY_RETENTION_HOURS)).strftime(TS_FMT),))
         conn.execute('DELETE FROM service_check_daily WHERE day < ?',
                      ((now - timedelta(days=DAILY_KEEP_DAYS)).strftime('%Y-%m-%d'),))
-    out = []
+    out = list(gone)
     for kind, node, text, sev in events:
         database.log_event(kind, node, text, sev)
         out.append({'timestamp': now_s, 'event_type': kind, 'node_name': node, 'details': text, 'severity': sev})
     return {'events': out, 'aborted': None, 'checked': sum(1 for r in results.values() if r[0] is not None)}
+
+
+def _drop_unadvertised(states, advertised, muted, now):
+    """Drop the check state of services their node no longer advertises.
+    A service that was failing (alarm raised, or failures counting up) logs
+    `service_unadvertised` (warning): from then on nothing checks it, so a
+    dead service that also lost its advertisement would otherwise go quiet
+    with its alarm still open (PyCams on w0gq-col-app01, 2026-12-11).
+    The services table only changes on committed scans, so this needs no
+    starting-node check. Returns the logged events."""
+    stale = [k for k in states if k not in advertised]
+    if not stale:
+        return []
+    now_s = now.strftime(TS_FMT)
+    out = []
+    for key in stale:
+        st = states[key]
+        if key in muted or not (st.get('alarm') or (st.get('fail_count') or 0) > 0):
+            continue
+        node, name = key
+        link = st.get('link') or ''
+        when = st.get('since') or st.get('last_check')
+        last_ok = st.get('last_ok')
+        text = (f"Service {name} ({link}) is no longer advertised by {node} while it was "
+                f"{'down since ' + when if st.get('alarm') and when else 'failing'}"
+                f"{' (last answered ' + last_ok + ')' if last_ok else ''}; it is not checked "
+                f"any more until {node} advertises it again")
+        database.log_event('service_unadvertised', node, text, 'warning')
+        out.append({'timestamp': now_s, 'event_type': 'service_unadvertised', 'node_name': node,
+                    'details': text, 'severity': 'warning'})
+    with database.get_connection() as conn:
+        conn.executemany('DELETE FROM service_checks WHERE node_name = ? AND service_name = ?', stale)
+    return out
 
 
 def availability(start, end):

@@ -356,6 +356,7 @@ _PAGE = {   # event type -> (in-app page, label)
 _NODE_PART = {
     'call_quality_poor': ('np-call', 'Call Quality'),
     'service_down': ('node-services', 'Services'), 'service_restored': ('node-services', 'Services'),
+    'service_unadvertised': ('node-services', 'Services'),
     'link_dropped': ('links', 'Links'), 'link_restored': ('links', 'Links'),
     'routing_error': ('links', 'Babel Costs'), 'routing_restored': ('links', 'Babel Costs'),
     'ethernet_problem': ('history', 'Interface Traffic'), 'ethernet_cleared': ('history', 'Interface Traffic'),
