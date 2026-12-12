@@ -310,7 +310,7 @@ WIFI_SURVEY_MAX_AGE_DAYS = env_int("WIFI_SURVEY_MAX_AGE_DAYS", 14)
 # Database backups.
 BACKUP_ENABLED = env_bool("BACKUP_ENABLED", True)
 BACKUP_DIR = os.environ.get("BACKUP_DIR", "backups")
-BACKUP_KEEP = env_int("BACKUP_KEEP", 7)
+BACKUP_KEEP = env_int("BACKUP_KEEP", 4)
 BACKUP_TIME = os.environ.get("BACKUP_TIME", "03:30")
 # Login for changes: when a password is set (here or on the Admin page), every
 # action (POST/PATCH/DELETE) needs a login; reading stays open.
