@@ -314,6 +314,15 @@ TABLES = {
     'elevation_cache': ('Measurements', 'Ground elevation lookups for link budgets (metres).', {}),
     'syslog_messages': ('Measurements', 'Log lines received from nodes (syslog / CommDeck).', {}),
     'syslog_cursor': ('Measurements', 'Read position for the CommDeck syslog source.', {}),
+    'syslog_tpl': ('Measurements', 'Syslog review: every message type (template: numbers, MACs, IPs and hex '
+                   'replaced by N / <mac> / <ip> / <hex>) with when the mesh first and last logged it.', {
+        'hash': 'id of (program, template)', 'example': 'newest real line of this type'}),
+    'syslog_tpl_node': ('Measurements', 'Syslog review: each message type per node, first and last seen there.', {}),
+    'syslog_tpl_hourly': ('Measurements', 'Syslog review: lines per node, message type and hour.', {
+        'hour': 'YYYY-MM-DD HH local time'}),
+    'syslog_review_meta': ('Measurements', 'Syslog review: last syslog_messages id counted.', {}),
+    'syslog_review_mutes': ('Records', 'Syslog review: message types someone judged and muted (node empty = '
+                            'every node), with the reason.', {}),
 
     # --- People and records
     'change_log': ('Records', 'What changed on a radio and when: manual entries by people and auto entries '

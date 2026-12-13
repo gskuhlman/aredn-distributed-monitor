@@ -698,6 +698,31 @@ def t_sys_syslog(ctx, n):
                 'Ask the owner to point remote syslog at the monitor (needs their OK).' if important else None)
 
 
+@check('sys.logreview', 'Syslog review: serious, new, spiking or constant messages', 'node', 'System',
+       learned='2026-12-13 manual review of 7 days of CommDeck logs (NM5PB): kernel warnings, a flapping LAN port, '
+               'a crashing AREDN script and route install failures that no other check saw')
+def t_sys_logreview(ctx, n):
+    if not (ctx.get('syslog_7d') or {}).get(n):
+        return None   # no log from this node: sys.syslog says so
+    try:
+        import syslog_review
+        r = syslog_review.review(24, n)
+    except Exception as exc:
+        return _res(SKIP, detail=f'Syslog review not available: {exc}')
+    if n.lower() in r['learning']:
+        return _res(INFO, 'learning', 'Fewer than %d days of this node\'s log counted; new message types are not '
+                    'flagged yet.' % r['settings']['learn_days'])
+    found = r['findings']
+    if not found:
+        return _res(PASS, f"{r['nodes'].get(n.lower(), {}).get('lines', 0)} lines in 24 h, nothing unusual")
+    c = r['counts']
+    value = ', '.join(f"{c[k]} {k}" for k in ('serious', 'new', 'spike', 'constant') if c.get(k))
+    top = '; '.join(f"{f['kind']}: {f['program']}: {f['example'][len(f['program']) + 2:][:120] if f['example'] else f['template'][:120]}"
+                    f" ({f['count']}x)" for f in found[:3])
+    return _res(MARGINAL, value, top, 'Open Checks > Syslog for this node: judge each message type, fix it or mute it '
+                '(mesh-wide or for this node) once it is known to be harmless.')
+
+
 @check('sys.location', 'Location and antenna details', 'node', 'System',
        learned='KA0IES node-2 Dec 2: azimuth 0 and height 1,002,376 were unset or mistyped')
 def t_sys_location(ctx, n):

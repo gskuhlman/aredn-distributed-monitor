@@ -3239,3 +3239,13 @@ tr.site-down td { opacity: 0.65; }
 .inv-table td:nth-child(2) { min-width: 180px; }
 .inv-table tr.inv-callsign th { text-align: left; background: rgba(36, 113, 163, .08); }
 #inventory-panel h4 { margin: 18px 0 6px; }
+
+/* Checks > Syslog (log-review.js) */
+.lr-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 10px; }
+.lr-node h4 { margin: 16px 0 6px; }
+.lr-node.lr-folded .lr-table { display: none; }
+.lr-line { white-space: pre-wrap; word-break: break-word; font-size: .8rem; }
+.lr-muted { opacity: .55; }
+.lr-actions { white-space: nowrap; }
+.lr-mute-form { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.lr-mute-form input { min-width: 14em; }

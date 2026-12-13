@@ -61,6 +61,7 @@
                             <button class="tab-btn" data-tab="radio" title="Sectors, site matrix, aim, link budget, ghost trackers, link alerts">Radio &amp; RF</button>
                             <button class="tab-btn" data-tab="routing" title="Route Watch, Path View, single points of failure, Babel costs">Routing</button>
                             <button class="tab-btn" data-tab="setup" title="Infrastructure review, settings drift, node hygiene, firmware upgrades, cleanup">Setup</button>
+                            <button class="tab-btn" data-tab="logreview" title="Syslog review: serious, new, spiking and constant messages in the node logs">Syslog</button>
                         </div>
                         <div class="nav-group">
                             <div class="nav-group-title">Planning</div>
@@ -1010,6 +1011,18 @@
                             <!-- end Cleanup -->
                         </div>
                     </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Syslog review (Checks > Syslog, log-review.js, syslog_review.py) -->
+            <div id="logreview-view" class="view-container">
+                <div class="nodes-container">
+                    <div class="diag-scroll">
+                        <div class="diag-section" id="logreview-section">
+                            <h3>Syslog review <small class="form-hint">the node logs as message types: what is serious, new, spiking or never stops</small></h3>
+                            <div id="logreview-panel"><p class="log-empty">Loading…</p></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2338,6 +2351,7 @@
     <script src="{{ url_for('static', filename='js/tape.js') }}"></script>
     <script src="{{ url_for('static', filename='js/incidents.js') }}"></script>
     <script src="{{ url_for('static', filename='js/inventory.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/log-review.js') }}"></script>
     <script src="{{ url_for('static', filename='js/syslog.js') }}"></script>
     <script src="{{ url_for('static', filename='js/mute-controls.js') }}"></script>
     <script src="{{ url_for('static', filename='js/services-catalog.js') }}"></script>

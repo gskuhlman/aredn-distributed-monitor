@@ -445,6 +445,18 @@ COMMDECK_LOGS_MINUTES = env_int("COMMDECK_LOGS_MINUTES", 5)
 # (a CommDeck line within COMMDECK_FRESH_MINUTES); slow runs still read it.
 SSH_LOGREAD_SKIP_COMMDECK = env_bool("SSH_LOGREAD_SKIP_COMMDECK", True)
 COMMDECK_FRESH_MINUTES = env_int("COMMDECK_FRESH_MINUTES", 60)
+# Syslog review (TODO #163, syslog_review.py): message templates counted per
+# node and hour; flags serious, new, spiking and constant message types.
+SYSLOG_REVIEW_ENABLED = env_bool("SYSLOG_REVIEW_ENABLED", True)
+SYSLOG_REVIEW_MINUTES = env_int("SYSLOG_REVIEW_MINUTES", 5)
+SYSLOG_REVIEW_MAX_ROWS = env_int("SYSLOG_REVIEW_MAX_ROWS", 200000)   # lines per run (first run catches up over several)
+SYSLOG_REVIEW_BACKFILL_DAYS = env_int("SYSLOG_REVIEW_BACKFILL_DAYS", 14)
+SYSLOG_REVIEW_KEEP_DAYS = env_int("SYSLOG_REVIEW_KEEP_DAYS", 45)
+SYSLOG_REVIEW_BASE_DAYS = env_int("SYSLOG_REVIEW_BASE_DAYS", 7)
+SYSLOG_REVIEW_LEARN_DAYS = env_int("SYSLOG_REVIEW_LEARN_DAYS", 3)
+SYSLOG_REVIEW_SPIKE_FACTOR = env_int("SYSLOG_REVIEW_SPIKE_FACTOR", 10)
+SYSLOG_REVIEW_SPIKE_MIN = env_int("SYSLOG_REVIEW_SPIKE_MIN", 50)
+SYSLOG_REVIEW_LOUD_PER_DAY = env_int("SYSLOG_REVIEW_LOUD_PER_DAY", 300)
 # The authenticated CommDeck syslog API (cursor paging, real levels, every
 # record): used when a token and the CA certificate are present in
 # COMMDECK_DIR (default <data folder>/commdeck: `token`, and any `*.crt`),

@@ -8,6 +8,7 @@ Main entry point for the web application
 # times out before reaching the mesh node's DNS, so localnode.local.mesh
 # fails to resolve. Must be set before eventlet is imported.
 import os
+import re
 import struct
 os.environ.setdefault('EVENTLET_NO_GREENDNS', 'yes')
 
@@ -59,6 +60,7 @@ import users
 import user_alerts
 import status_notes
 import node_inventory
+import syslog_review
 import path_view
 import spof
 import site_dashboard
@@ -4460,6 +4462,33 @@ def api_syslog_rate():
     return jsonify(syslog_rx.rate(_hours_arg(24), request.args.get('node') or None))
 
 
+@app.route('/api/syslog/review')
+def api_syslog_review():
+    """Syslog review (TODO #163): serious, new, spiking and constant message types."""
+    r = syslog_review.review(_hours_arg(24, 24 * 14), request.args.get('node') or None,
+                             include_muted=request.args.get('muted') == '1')
+    r['is_admin'] = auth.is_admin()
+    return jsonify(r)
+
+
+@app.route('/api/syslog/review/mute', methods=['POST', 'DELETE'])
+def api_syslog_review_mute():
+    """Mute (POST {hash, node?, reason?}) or un-mute (DELETE ?hash&node) a message type. Admins."""
+    if not auth.is_admin():
+        return jsonify({'error': 'admins only'}), 403
+    if request.method == 'DELETE':
+        h, node = request.args.get('hash', ''), request.args.get('node', '')
+        if not h:
+            return jsonify({'error': 'hash is required'}), 400
+        return jsonify({'removed': syslog_review.unmute(h, node)})
+    data = request.get_json(silent=True) or {}
+    h = str(data.get('hash') or '')
+    if not re.fullmatch(r'[0-9a-f]{16}', h):
+        return jsonify({'error': 'hash is required'}), 400
+    syslog_review.mute(h, data.get('node') or '', data.get('reason'), auth.current_user())
+    return jsonify({'muted': True})
+
+
 @app.route('/api/syslog/status')
 def api_syslog_status():
     return jsonify(syslog_rx.status())
@@ -4569,6 +4598,19 @@ def start_scheduler():
             hours=1,
             id='rf_history_cleanup',
             replace_existing=True
+        )
+
+    # Syslog review (syslog_review.py): count new log lines into message types.
+    if config.SYSLOG_REVIEW_ENABLED:
+        scheduler.add_job(
+            syslog_review.run,
+            'interval',
+            minutes=config.SYSLOG_REVIEW_MINUTES,
+            id='syslog_review',
+            next_run_time=datetime.now() + timedelta(seconds=90),
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True
         )
 
     # NM5PB's CommDeck log collector -> Node Logs (syslog_rx.pull_commdeck).

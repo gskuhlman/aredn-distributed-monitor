@@ -460,6 +460,29 @@ these lines from CommDeck (syslog_messages, source 'commdeck'); none of them mat
       and other ucode `Exception:` lines with their file and line. Same mechanism also catches
       kf0jcl-qth's lan_monitor services.uc:259 exception (~680 a day, task restarted each time).
 
+- [ ] 159. **Ethernet port flapping (syslog).** Count `Network device 'lanN' link is down` per node and port
+      per hour; marginal above ~20 a day, fail above ~10 an hour. Covers every CommDeck node, not only SSH
+      ones. Would have caught ka0ies-hap3-1 lan3 (~10,250 in 7 days, 1,500-2,500 a day) and
+      kd0cgn-prt02-ac2 lan3 (240 in 3 h). Rule on top of #163.
+- [ ] 160. **WiFi client churn on a node's LAN access point.** hostapd connects and "deauthenticated due to
+      inactivity" per client MAC per day. kf0jcl-qth: one client (9c:13:9e:9f:b7:4c) ~570 a day. Rule on
+      top of #163.
+- [ ] 161. **AREDN radio self-restarts.** `manager.wireless_monitor resetNetwork` reasons other than
+      daily-restart: `unresponsive` (a neighbour stopped answering), `zero-hard` / `zero-soft` (no neighbours).
+      w0gq-col-rkt-w 6 and kf0jcl-qth-litebeam5ac 5 (the West <-> kf0jcl problem), w0gq-col-rkt-n 19 in 7 days.
+      Rule on top of #163.
+- [ ] 162. **"Someone worked on this node" in the change log.** Root password logins, `- shutdown -` and
+      reboots from syslog -> one change-log entry per work session (Kraig on MMC<->COL 2026-12-11
+      15:55-16:23; on Prox and the prt nodes 2026-12-12 16:15-21:37). Rule on top of #163.
+- [x] 163. **Syslog review (automatic version of the 2026-12-13 manual review).** Turn every line into a
+      template (numbers, MACs, IPs, hex -> placeholders), count per node per hour, and flag: **serious**
+      (kernel WARNING / cut here, oops, out of memory, script Exception), **new** (a message type the node or
+      the mesh never logged before), **spike** (10x its usual rate), **constant** (hundreds a day). Seeded
+      benign list + mute button (mesh-wide or one node). Page Checks > Syslog, a self-test check, blind spots
+      (infrastructure nodes with no log). Later: weekly report section and notifications. #156-#162 become
+      named rules on top of it. *Built 2026-12-13: syslog_review.py, Checks > Syslog, self-test sys.logreview;
+      weekly report section and notifications still to do.*
+
 ## Done 2026-11-30 to 2026-12-05
 
 - [x] 146. **Data dictionary in every backup and download**, plus a schema.md download on Admin.

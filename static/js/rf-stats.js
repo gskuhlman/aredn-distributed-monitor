@@ -982,7 +982,7 @@ function initTabSwitching() {
     const allViews = [networkView, rfStatsView, nodesView, voipView, reportsView];
     // Pages that only need their view shown (plus the start-up below).
     const simpleViews = ['status', 'diagnostics', 'radio', 'routing', 'setup', 'maintenance', 'notifications', 'sites',
-        'incidents', 'services', 'syslog', 'settings', 'eventlog', 'inventory'];
+        'incidents', 'services', 'syslog', 'settings', 'eventlog', 'inventory', 'logreview'];
     let graphShown = false;
 
     tabBtns.forEach(btn => {
@@ -1018,6 +1018,8 @@ function initTabSwitching() {
                 if (typeof Maintenance !== 'undefined' && !Maintenance.loaded) Maintenance.load();
             } else if (tab === 'inventory') {
                 if (typeof Inventory !== 'undefined') Inventory.load();
+            } else if (tab === 'logreview') {
+                if (typeof LogReview !== 'undefined') LogReview.load();
             } else if (tab === 'notifications') {
                 if (typeof Notifications !== 'undefined' && !Notifications.loaded) Notifications.load();
             } else if (tab === 'sites') {
