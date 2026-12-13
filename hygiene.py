@@ -6,7 +6,8 @@ welcome): per node, a 0-100 score from the settings an owner can fix, with a
 Checks (points):
   location      location set (20) and plausible (10: aim_check location
                 problems: wrong sign, 0,0, shared by unrelated callsigns,
-                reported link distance disagrees);
+                reported link distance disagrees); both skipped (points not
+                counted) for a node tagged Portable, which has no fixed place;
   firmware      current release or recent nightly (20; older point release 12,
                 previous line 6, very old 0) against the newest release seen
                 (drift.classify_firmware);
@@ -91,7 +92,7 @@ def _node_notes():
     return out
 
 
-def score_node(n, latest, now, bad_location, notes=(), clock=None):
+def score_node(n, latest, now, bad_location, notes=(), clock=None, portable=False):
     checks = []
 
     def check(key, points, ok, fix, partial=None):
@@ -100,8 +101,9 @@ def score_node(n, latest, now, bad_location, notes=(), clock=None):
 
     lat, lon = _num(n.get('lat')), _num(n.get('lon'))
     located = lat is not None and lon is not None and (lat or lon)
-    check('location', 20, located, 'Set the node location (Setup > Location, or the map on the node).')
-    if located:
+    if not portable:
+        check('location', 20, located, 'Set the node location (Setup > Location, or the map on the node).')
+    if located and not portable:
         problem = bad_location.get(n['name'])
         check('location_plausible', 10, not problem,
               f"Location looks wrong: {LOCATION_TEXT.get(problem, problem)} (see Antenna Aim).")
@@ -137,7 +139,7 @@ def score_node(n, latest, now, bad_location, notes=(), clock=None):
     got = sum(c['got'] for c in checks)
     return {'name': n['name'], 'owner': owner_of(n['name']), 'score': round(100 * got / total) if total else None,
             'firmware': n.get('firmware_version'), 'firmware_class': cls, 'model': n.get('model'),
-            'radio': bool(radio_on), 'checks': checks, 'fixes': [c['fix'] for c in checks if c['fix']]}
+            'radio': bool(radio_on), 'portable': bool(portable), 'checks': checks, 'fixes': [c['fix'] for c in checks if c['fix']]}
 
 
 def _latest(nodes):
@@ -153,6 +155,10 @@ def report(node=None, include_inactive=False):
     bad = _location_problems()
     notes = _node_notes()
     try:
+        portable = database.portable_node_names()
+    except Exception:
+        portable = set()
+    try:
         import node_clock
         clocks = node_clock.states()
     except Exception:
@@ -163,7 +169,8 @@ def report(node=None, include_inactive=False):
             continue
         if not node and (n['name'].startswith('mac-') or (not include_inactive and not n.get('is_active'))):
             continue
-        rows.append(score_node(n, latest, now, bad, notes.get(n['name'], ()), clocks.get(n['name'])))
+        rows.append(score_node(n, latest, now, bad, notes.get(n['name'], ()), clocks.get(n['name']),
+                               portable=n['name'].lower() in portable))
     rows.sort(key=lambda r: (r['score'] if r['score'] is not None else 999, r['name']))
     owners = defaultdict(list)
     for r in rows:

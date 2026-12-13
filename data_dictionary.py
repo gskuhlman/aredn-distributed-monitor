@@ -143,7 +143,7 @@ TABLES = {
     'infrastructure_nodes': ('Mesh state', 'Nodes marked as club infrastructure (towers, high sites) and their '
                              'site code (e.g. COL, MMC, EOC).', {}),
     'node_tags': ('Mesh state', 'Free tags on nodes: quiet (no alarms), stored (in storage, not expected up), '
-                  'ssh (read over SSH), and others.', {}),
+                  'ssh (read over SSH), portable (no fixed location: hygiene skips the location checks), and others.', {}),
     'node_positions': ('Mesh state', 'Saved x/y positions of nodes on the network graph (UI only).', {}),
     'selected_nodes': ('Mesh state', 'Nodes chosen for a "selected only" scan.', {}),
     'scan_boundaries': ('Mesh state', 'Nodes where the scan stops: exclude = never poll, stop = poll but do not '

@@ -30,7 +30,7 @@ const NodePage = {
         document.getElementById('node-infrastructure-toggle')?.addEventListener('change', (event) => {
             this.setInfrastructure(event.target.checked);
         });
-        for (const tag of ['permanent', 'event', 'stored', 'ssh', 'quiet']) {
+        for (const tag of ['permanent', 'event', 'stored', 'ssh', 'quiet', 'portable']) {
             document.getElementById(`node-${tag}-toggle`)?.addEventListener('change', (event) => {
                 this.setTag(tag, event.target.checked);
             });
@@ -185,7 +185,7 @@ const NodePage = {
         if (boundarySelect) {
             boundarySelect.value = node.scan_boundary || '';
         }
-        for (const tag of ['permanent', 'event', 'stored', 'ssh', 'quiet']) {
+        for (const tag of ['permanent', 'event', 'stored', 'ssh', 'quiet', 'portable']) {
             const tagToggle = document.getElementById(`node-${tag}-toggle`);
             if (tagToggle) tagToggle.checked = Boolean(node[`is_${tag}`]);
         }

@@ -1484,7 +1484,15 @@ def set_scan_boundary(name, mode):
 # node page "Read over SSH", admins only.
 # 'quiet': its alarms and warnings stay off the Status page and the live
 # displays (ticker, wall); notifications, the node page and Reports unchanged.
-NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet')
+# 'portable': a node that moves (go-kit, field deployment): it has no fixed
+# location, so hygiene (and the weekly report) skip the location checks.
+NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet', 'portable')
+
+
+def portable_node_names():
+    """Lower-case names of nodes tagged Portable."""
+    with get_connection() as conn:
+        return {r[0].lower() for r in conn.execute("SELECT node_name FROM node_tags WHERE tag = 'portable'")}
 
 
 def node_positions(names):

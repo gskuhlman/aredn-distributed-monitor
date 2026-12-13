@@ -189,3 +189,18 @@ def test_hygiene_callsign_alone_is_not_contact():
     c = next(c for c in r['checks'] if c['key'] == 'contact')
     assert not c['ok']
     assert 'callsign' not in next(f for f in r['fixes'] if 'reach the owner' in f)
+
+
+def test_hygiene_portable_skips_location(mesh):
+    import database
+    from datetime import datetime
+    mesh.node('k1aa-go-kit', lat=None, lon=None, is_active=1, description='go kit')
+    mesh.node('k1aa-fixed', lat=None, lon=None, is_active=1, description='go kit')
+    database.set_node_tag('k1aa-go-kit', 'portable', True)
+    rows = {r['name']: r for r in hygiene.report()['nodes']}
+    kit, fixed = rows['k1aa-go-kit'], rows['k1aa-fixed']
+    assert kit['portable'] and not fixed['portable']
+    assert not any(c['key'].startswith('location') for c in kit['checks'])
+    assert any(c['key'] == 'location' and not c['ok'] for c in fixed['checks'])
+    assert kit['score'] > fixed['score']
+    assert not any('location' in f.lower() for f in kit['fixes'])

@@ -47,7 +47,8 @@ const Hygiene = {
             <thead><tr><th>Score</th><th>Node</th><th>Owner</th><th>Firmware</th><th>Fix these</th><th></th></tr></thead>
             <tbody>${rows.map(n => `<tr>
                 <td><span class="diag-badge infra-badge-${this.scoreClass(n.score)}">${n.score ?? '-'}</span></td>
-                <td><a href="/nodes/${encodeURIComponent(n.name)}">${this.esc(n.name)}</a></td>
+                <td><a href="/nodes/${encodeURIComponent(n.name)}">${this.esc(n.name)}</a>${n.portable
+                    ? ' <small class="form-hint" title="Tagged Portable: location not scored">portable</small>' : ''}</td>
                 <td>${this.esc(n.owner)}</td><td>${this.esc(n.firmware || '-')}</td>
                 <td>${n.fixes.length ? `<ul class="hy-fixes">${n.fixes.map(f => `<li>${this.esc(f)}</li>`).join('')}</ul>` : 'Nothing to fix'}
                     ${n.rechecked ? `<br><small class="form-hint">re-checked ${this.esc(n.rechecked)}</small>` : ''}</td>
