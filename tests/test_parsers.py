@@ -194,13 +194,15 @@ def test_hygiene_callsign_alone_is_not_contact():
 def test_hygiene_portable_skips_location(mesh):
     import database
     from datetime import datetime
-    mesh.node('k1aa-go-kit', lat=None, lon=None, is_active=1, description='go kit')
-    mesh.node('k1aa-fixed', lat=None, lon=None, is_active=1, description='go kit')
+    radio = dict(rf_frequency=5805, rf_status='on', antenna_azimuth=None, antenna_height=None)
+    mesh.node('k1aa-go-kit', lat=None, lon=None, is_active=1, description='go kit', **radio)
+    mesh.node('k1aa-fixed', lat=None, lon=None, is_active=1, description='go kit', **radio)
     database.set_node_tag('k1aa-go-kit', 'portable', True)
     rows = {r['name']: r for r in hygiene.report()['nodes']}
     kit, fixed = rows['k1aa-go-kit'], rows['k1aa-fixed']
     assert kit['portable'] and not fixed['portable']
-    assert not any(c['key'].startswith('location') for c in kit['checks'])
+    assert not {c['key'] for c in kit['checks']} & {'location', 'location_plausible', 'azimuth', 'height'}
+    assert {'azimuth', 'height'} <= {c['key'] for c in fixed['checks']}
     assert any(c['key'] == 'location' and not c['ok'] for c in fixed['checks'])
     assert kit['score'] > fixed['score']
     assert not any('location' in f.lower() for f in kit['fixes'])

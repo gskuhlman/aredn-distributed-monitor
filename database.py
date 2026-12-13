@@ -1485,7 +1485,8 @@ def set_scan_boundary(name, mode):
 # 'quiet': its alarms and warnings stay off the Status page and the live
 # displays (ticker, wall); notifications, the node page and Reports unchanged.
 # 'portable': a node that moves (go-kit, field deployment): it has no fixed
-# location, so hygiene (and the weekly report) skip the location checks.
+# location, so hygiene (and the weekly report) skip the location, azimuth and
+# antenna height checks.
 NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet', 'portable')
 
 

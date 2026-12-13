@@ -7,7 +7,8 @@ Checks (points):
   location      location set (20) and plausible (10: aim_check location
                 problems: wrong sign, 0,0, shared by unrelated callsigns,
                 reported link distance disagrees); both skipped (points not
-                counted) for a node tagged Portable, which has no fixed place;
+                counted) for a node tagged Portable, which has no fixed place
+                (its azimuth and height checks are skipped too);
   firmware      current release or recent nightly (20; older point release 12,
                 previous line 6, very old 0) against the newest release seen
                 (drift.classify_firmware);
@@ -122,12 +123,14 @@ def score_node(n, latest, now, bad_location, notes=(), clock=None, portable=Fals
     check('name', 5, bool(CALLSIGN.match(first)), 'Start the node name with the owner\'s callsign.')
     radio_on = str(n.get('rf_status') or '').lower() != 'off' and _num(n.get('rf_frequency'))
     if radio_on:
-        check('azimuth', 10, _omni(n) or _num(n.get('antenna_azimuth')) is not None,
-              'Set the antenna azimuth (Setup > Antenna) so aim and conflict checks work.')
+        if not portable:   # aimed and raised wherever it is set up
+            check('azimuth', 10, _omni(n) or _num(n.get('antenna_azimuth')) is not None,
+                  'Set the antenna azimuth (Setup > Antenna) so aim and conflict checks work.')
         check('antenna', 5, bool(n.get('antenna_desc')) or _num(n.get('antenna_beamwidth')) is not None
               or builtin_antenna(n), 'Pick the antenna model (Setup > Antenna).')
         # Any height counts once set: a shack node on a desk is honestly 1 m.
-        check('height', 5, (_num(n.get('antenna_height')) or 0) > 0, 'Set the antenna height above ground.')
+        if not portable:
+            check('height', 5, (_num(n.get('antenna_height')) or 0) > 0, 'Set the antenna height above ground.')
     seen = n.get('last_seen')
     polled = bool(n.get('is_active')) and bool(seen) and seen[:19] >= (now - timedelta(days=1)).strftime(TS_FMT)
     check('polled', 10, polled, 'The scanner could not read this node in the last day.')

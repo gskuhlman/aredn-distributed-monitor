@@ -728,7 +728,8 @@ def t_sys_logreview(ctx, n):
 def t_sys_location(ctx, n):
     node = ctx['nodes'][n]
     problems = []
-    if node.get('lat') is None or node.get('lon') is None:
+    portable = 'portable' in ctx['tags'].get(n, ())   # moves around: no fixed location to ask for
+    if not portable and (node.get('lat') is None or node.get('lon') is None):
         problems.append('no location')
     radio = str(node.get('rf_status') or '').lower() == 'on'
     h, az = _num(node.get('antenna_height')), _num(node.get('antenna_azimuth'))
@@ -740,6 +741,8 @@ def t_sys_location(ctx, n):
         if node.get('antenna_gain') is None and not (node.get('antenna_desc') or '').strip():
             problems.append('no antenna set')
     if not problems:
+        if portable:
+            return _res(PASS, 'portable: no fixed location')
         return _res(PASS, f"{node.get('lat')}, {node.get('lon')}" if node.get('lat') is not None else 'set')
     return _res(MARGINAL, '; '.join(problems),
                 'Distance, coverage (ACK window), aim and channel-neighbour checks use these.',
