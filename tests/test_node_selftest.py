@@ -27,6 +27,19 @@ def test_ten_mhz_shown_as_twenty_is_not_a_mismatch():
     assert st.t_radio_running(ctx, 'y')['status'] == st.FAIL  # 40 MHz saved, 20 running
 
 
+def test_radio_firmware_added_in_overlay_fails():
+    f = '/lib/firmware/ath10k/QCA4019/hw1.0/firmware-5.bin'
+    stock = ('ath10k_ahb a800000.wifi: firmware ver 10.4-3.6-00140 api 5 features no-p2p\n'
+             f'd569  {f}\nsize {f} 583344\noverlay {f}\n')
+    ctx = _ctx({'sq': {}}, ssh_status={'sq': {}}, radiofw={'sq': {'timestamp': 't', 'text': stock}})
+    r = st.t_radio_fwfile(ctx, 'sq')
+    assert r['status'] == st.FAIL and r['value'] == '10.4-3.6-00140' and f'rm /overlay/upper{f}' in r['fix']
+    ctx['radiofw']['sq']['text'] = f'firmware ver 10.4-ddwrt-4019-tW-13-7768 api 5\nd091  {f}\nsize {f} 564868\n'
+    assert st.t_radio_fwfile(ctx, 'sq')['status'] == st.PASS
+    assert st.t_radio_fwfile(_ctx({'x': {}}, ssh_status={}), 'x') is None          # not read over SSH
+    assert st.t_radio_fwfile(_ctx({'x': {}}, ssh_status={'x': {}}), 'x')['status'] == st.SKIP
+
+
 def test_noht_rule():
     sq = {'rf_status': 'on', 'model': 'MikroTik SXTsq 5 ac (RBSXTsqG-5acD)', 'rf_mode': 'adhoc', 'rf_chanbw': 10.0}
     ctx = _ctx({'sq': sq}, rf_good={'sq': 1})

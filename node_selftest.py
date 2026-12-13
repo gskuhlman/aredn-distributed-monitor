@@ -246,7 +246,7 @@ def gather(name, neighbours=True, live=True, now=None):
             ctx['ssh_status'] = {r['node_name']: dict(r) for r in conn.execute('SELECT * FROM ssh_status')}
         except Exception:
             ctx['ssh_status'] = {}
-        ctx['ssh_node'], ctx['ssh_radio'] = {}, {}
+        ctx['ssh_node'], ctx['ssh_radio'], ctx['radiofw'] = {}, {}, {}
         try:
             for n in subjects:
                 row = conn.execute('SELECT * FROM ssh_node_samples WHERE node_name = ? ORDER BY timestamp DESC LIMIT 1',
@@ -258,6 +258,10 @@ def gather(name, neighbours=True, live=True, now=None):
                 if newest:
                     ctx['ssh_radio'][n] = [dict(r) for r in conn.execute(
                         'SELECT * FROM ssh_radio_samples WHERE node_name = ? AND timestamp = ?', (n, newest))]
+                fw = conn.execute("SELECT timestamp, text FROM ssh_snapshots WHERE node_name = ? AND kind = 'radiofw' "
+                                  'ORDER BY id DESC LIMIT 1', (n,)).fetchone()
+                if fw:
+                    ctx['radiofw'][n] = {'timestamp': fw[0], 'text': fw[1] or ''}
         except Exception as exc:
             logger.warning('self-test SSH samples: %s', exc)
         try:
@@ -772,6 +776,30 @@ def t_radio_noht(ctx, n):
                     'Run 40 MHz where the plan allows, use point-to-point mode, or replace it with a QCA988x '
                     'radio (LiteBeam 5AC Gen2, NanoBeam 5AC Gen2) for client links.')
     return _res(PASS, f'{model}, {node.get("rf_mode")} {width or "?"} MHz', 'Outside the NOHT case (40 MHz or not mesh mode).')
+
+
+RADIOFW_VER = re.compile(r'firmware ver (\S+)')
+RADIOFW_OVERLAY = re.compile(r'^overlay (\S+)', re.M)
+
+
+@check('radio.fwfile', 'Radio firmware is the one AREDN ships', 'node', 'Radio',
+       learned='MMC<->COL SXTsq Dec 2026: a stock ath10k firmware-5.bin (10.4-3.6-00140) added in the overlay '
+               'outlived a nightly upgrade and hid AREDN\'s 10.4-ddwrt-4019: heavy retries, duplicate packets')
+def t_radio_fwfile(ctx, n):
+    snap = (ctx.get('radiofw') or {}).get(n)
+    if not snap:
+        return None if n not in (ctx.get('ssh_status') or {}) else _res(
+            SKIP, detail='No radio firmware reading yet (read once a day over SSH).')
+    vers = RADIOFW_VER.findall(snap['text'])
+    ver = vers[-1] if vers else 'unknown'
+    added = RADIOFW_OVERLAY.findall(snap['text'])
+    if added:
+        return _res(FAIL, ver, f"{', '.join(added)} is a file added on the node (overlay), so the radio loads it "
+                    f"instead of the firmware in the AREDN image. Read {snap['timestamp']}.",
+                    'In a maintenance window: ' + '; '.join(f'rm /overlay/upper{f}' for f in added) +
+                    '; reboot. Then check that dmesg shows the AREDN (ddwrt / CT) firmware.',
+                    'the firmware in the AREDN image')
+    return _res(PASS, ver, f"From the AREDN image. Read {snap['timestamp']}.")
 
 
 @check('radio.running', 'Running settings match saved settings', 'node', 'Radio',
