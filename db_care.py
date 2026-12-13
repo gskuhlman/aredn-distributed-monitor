@@ -20,7 +20,8 @@ the retention settings that bound it, VACUUM, and backups.
              backup fails instead of filling the local disk under it.
   Backups and downloads carry the data dictionary (data_dictionary.embed):
   tables _readme, _tables and _columns describe the database for whoever
-  opens the copy.
+  opens the copy. Each backup also writes that guide as Markdown to
+  BACKUP_DIR/aredn_monitor-data-dictionary.md.
 """
 
 import glob
@@ -39,6 +40,7 @@ import database
 logger = logging.getLogger(__name__)
 TS_FMT = '%Y-%m-%d %H:%M:%S'
 BACKUP_RE = re.compile(r'^aredn_monitor-(\d{8}-\d{6})\.db$')
+DICTIONARY_FILE = 'aredn_monitor-data-dictionary.md'   # beside the backups, refreshed by each one
 SAMPLE_ROWS = 2000
 TIME_COLUMNS = ('timestamp', 'created_at', 'last_seen', 'observed_at', 'time')
 
@@ -206,6 +208,7 @@ def backup(trigger='manual'):
             src.backup(dst, pages=2048, sleep=0.05)   # in steps, so scans keep writing
             data_dictionary.embed(dst, datetime.now().strftime(TS_FMT))   # the copy explains itself
             check = dst.execute('PRAGMA quick_check').fetchone()[0]
+            guide = dst.execute('SELECT text FROM _readme').fetchone()[0]
         finally:
             dst.close()
             src.close()
@@ -215,6 +218,10 @@ def backup(trigger='manual'):
             if os.path.abspath(stage) != os.path.abspath(dest_path):
                 _copy(stage, dest_path + '.part')   # a dropped share leaves only .part
                 os.replace(dest_path + '.part', dest_path)
+            dict_path = os.path.join(d, DICTIONARY_FILE)   # readable without opening a backup
+            with open(dict_path + '.part', 'w', encoding='utf-8') as fh:
+                fh.write(guide)
+            os.replace(dict_path + '.part', dict_path)
         finally:
             if os.path.exists(stage):
                 os.remove(stage)
