@@ -32,7 +32,7 @@ CATEGORIES = [
     ('chat', 'Chat & messaging', r'chat|meshchat|irc|mattermost|matrix|element|jabber|xmpp|teams|rocket\.?chat|meshtastic'),
     ('time', 'Time', r'\bntp\b|time server|\btime\b|gps time|chrony'),
     ('maps', 'Maps & tracking', r'map|aprs|tracker|gis|tile'),
-    ('files', 'Files & sharing', r'file|nextcloud|owncloud|ftp|share|samba|smb|drop|library|kiwix|wiki'),
+    ('files', 'Files & sharing', r'file|nextcloud|owncloud|paperless|document|ftp|share|samba|smb|drop|library|kiwix|wiki'),
     ('monitoring', 'Monitoring', r'grafana|prometheus|monitor|status|uptime|librenms|zabbix|nagios|meshwatch|commdeck|noc|log'),
     ('streaming', 'Audio & streaming', r'stream|jellyfin|plex|radio|scanner|sdr|icecast|audio|music|broadcastify'),
     ('remote', 'Remote access', r'ssh|vnc|rdp|guacamole|remote|console|terminal'),
