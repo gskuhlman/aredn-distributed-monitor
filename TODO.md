@@ -440,6 +440,26 @@ escalation, maintenance windows, public status page + badges, silence / ignore, 
 - [x] 145. **Pending radio work ticks itself off.** The planned settings below as tracked items, marked done
       when the node reports them; shown in the self-test and on the self-test page.
 
+## Round 9 ideas (2026-12-13, from NM5PB's CommDeck syslog review of 2026-12-12)
+
+Three problems Pete (NM5PB) found in the node logs that the monitor was not watching. We already pull
+these lines from CommDeck (syslog_messages, source 'commdeck'); none of them matches LOG_PATTERNS.
+
+- [ ] 156. **Babel route install failures.** Count `babeld ... kernel_route(ADD): Operation not permitted`
+      (and the `install_route(...)` line before it) per node per hour; event + Mesh Health finding when a
+      node logs more than a threshold (KD0CGN-Prox: ~1,100-1,200 a day since at least 2026-11-30, 7,300 in
+      7 days, nearly all of its log). Show which routes fail (the install_route line has the prefix).
+      Self-test candidate (`sys.routing`), ask first.
+- [ ] 157. **Node web server broken pipes (uhttpd/socat).** Count `socat ... E write(...): Broken pipe` and
+      `W ... only wrote N bytes` per node per hour; put them beside the Prometheus scrape duration / failed
+      scrapes for that node (a client hanging up on a slow /cgi-bin/metrics page). Alert on bursts.
+      Baseline: W0GQ-EOC-PB5AC-2MMC 12 in the day before the 2026-12-12 Prometheus change (15 s / 10 s ->
+      60 s / 20 s), 2 in the 19 h after; 56 lines on 12 nodes in 7 days.
+- [ ] 158. **AREDN script (ucode) exceptions.** Watch for `Failed to parse JSON string` from
+      `/usr/local/bin/metrics/lqm.uc` (reads /tmp/lqm.info while AREDN rewrites it; 13 on 7 nodes in 7 days)
+      and other ucode `Exception:` lines with their file and line. Same mechanism also catches
+      kf0jcl-qth's lan_monitor services.uc:259 exception (~680 a day, task restarted each time).
+
 ## Done 2026-11-30 to 2026-12-05
 
 - [x] 146. **Data dictionary in every backup and download**, plus a schema.md download on Admin.
