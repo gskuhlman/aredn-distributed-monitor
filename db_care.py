@@ -12,7 +12,12 @@ the retention settings that bound it, VACUUM, and backups.
              as aredn_monitor-YYYYmmdd-HHMMSS.db, checked with
              PRAGMA quick_check, keeping the newest BACKUP_KEEP copies (only
              files matching that name are ever deleted). Nightly at
-             BACKUP_TIME when BACKUP_ENABLED.
+             BACKUP_TIME when BACKUP_ENABLED. The copy is built and checked
+             in the database's own folder (local disk), then copied into
+             BACKUP_DIR, so BACKUP_DIR can be a network share (the NAS): a
+             share that drops mid-copy leaves at most a .part file there.
+             BACKUP_MOUNT, when set, must be a mounted file system, or the
+             backup fails instead of filling the local disk under it.
   Backups and downloads carry the data dictionary (data_dictionary.embed):
   tables _readme, _tables and _columns describe the database for whoever
   opens the copy.
@@ -23,6 +28,7 @@ import logging
 import os
 import re
 import sqlite3
+import time
 import threading
 from datetime import datetime, timedelta
 
@@ -52,6 +58,31 @@ def backup_dir():
     if not os.path.isabs(d):
         d = os.path.join(os.path.dirname(os.path.abspath(database.get_db_path())), d)
     return d
+
+
+def work_dir():
+    """Local folder (beside the live database) for staging copies and downloads."""
+    return os.path.dirname(os.path.abspath(database.get_db_path()))
+
+
+def _copy(src_path, dst_path, chunk=4 << 20):
+    """Copy in 4 MB steps, yielding between them (time.sleep is green under
+    eventlet), so a 2 GB copy to the NAS does not stall the web server."""
+    with open(src_path, 'rb') as fi, open(dst_path, 'wb') as fo:
+        while True:
+            b = fi.read(chunk)
+            if not b:
+                break
+            fo.write(b)
+            time.sleep(0)
+        fo.flush()
+        os.fsync(fo.fileno())
+
+
+def _check_mount():
+    m = config.BACKUP_MOUNT
+    if m and not os.path.ismount(m):
+        raise RuntimeError(f'backup share {m} is not mounted')
 
 
 def _table_info(conn, table, now):
@@ -163,12 +194,14 @@ def _run(kind, fn):
 
 def backup(trigger='manual'):
     def work():
+        _check_mount()
         d = backup_dir()
         os.makedirs(d, exist_ok=True)
         name = f"aredn_monitor-{datetime.now():%Y%m%d-%H%M%S}.db"
         dest_path = os.path.join(d, name)
+        stage = os.path.join(work_dir(), f'.backup-{name}.tmp')
         src = sqlite3.connect(database.get_db_path(), timeout=30)
-        dst = sqlite3.connect(dest_path)
+        dst = sqlite3.connect(stage)
         try:
             src.backup(dst, pages=2048, sleep=0.05)   # in steps, so scans keep writing
             data_dictionary.embed(dst, datetime.now().strftime(TS_FMT))   # the copy explains itself
@@ -176,8 +209,15 @@ def backup(trigger='manual'):
         finally:
             dst.close()
             src.close()
-        if check != 'ok':
-            raise RuntimeError(f'backup {name} failed quick_check: {check}')
+        try:
+            if check != 'ok':
+                raise RuntimeError(f'backup {name} failed quick_check: {check}')
+            if os.path.abspath(stage) != os.path.abspath(dest_path):
+                _copy(stage, dest_path + '.part')   # a dropped share leaves only .part
+                os.replace(dest_path + '.part', dest_path)
+        finally:
+            if os.path.exists(stage):
+                os.remove(stage)
         removed = []
         for b in list_backups()[max(1, config.BACKUP_KEEP):]:
             try:
@@ -196,8 +236,7 @@ def snapshot():
     backup, so it does not push a nightly copy out of the retention window).
     Returns the temporary file's path; the caller removes it when done."""
     def work():
-        d = backup_dir()
-        os.makedirs(d, exist_ok=True)
+        d = work_dir()   # local disk: a download never waits on the NAS
         for old in glob.glob(os.path.join(d, '.download-*.tmp')):   # left by a dropped download
             try:
                 os.remove(old)

@@ -312,6 +312,7 @@ BACKUP_ENABLED = env_bool("BACKUP_ENABLED", True)
 BACKUP_DIR = os.environ.get("BACKUP_DIR", "backups")
 BACKUP_KEEP = env_int("BACKUP_KEEP", 4)
 BACKUP_TIME = os.environ.get("BACKUP_TIME", "03:30")
+BACKUP_MOUNT = os.environ.get("BACKUP_MOUNT", "")   # if set, must be mounted for a backup to run
 # Login for changes: when a password is set (here or on the Admin page), every
 # action (POST/PATCH/DELETE) needs a login; reading stays open.
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
