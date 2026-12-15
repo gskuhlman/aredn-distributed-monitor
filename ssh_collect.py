@@ -297,7 +297,8 @@ def keygen():
 
 
 def targets():
-    names = set(database.get_infrastructure_nodes())
+    # Infrastructure with another owner is left alone unless it is asked for.
+    names = set(database.get_infrastructure_nodes()) - database.external_node_names()
     names.update(database.ssh_tagged_names())      # node page "Read over SSH"
     names.update(n.strip() for n in (config.SSH_NODES or '').split(',') if n.strip())
     return sorted(names)

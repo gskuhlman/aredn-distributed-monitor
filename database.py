@@ -1487,7 +1487,15 @@ def set_scan_boundary(name, mode):
 # 'portable': a node that moves (go-kit, field deployment): it has no fixed
 # location, so hygiene (and the weekly report) skip the location, azimuth and
 # antenna height checks.
-NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet', 'portable')
+# 'external': someone else's node (another agency's). It can be infrastructure,
+# but being infrastructure doesn't make the monitor log in to it over SSH.
+NODE_TAGS = ('permanent', 'event', 'stored', 'ssh', 'quiet', 'portable', 'external')
+
+
+def external_node_names():
+    """Lower-case names of nodes tagged Other owner."""
+    with get_connection() as conn:
+        return {r[0].lower() for r in conn.execute("SELECT node_name FROM node_tags WHERE tag = 'external'")}
 
 
 def portable_node_names():
