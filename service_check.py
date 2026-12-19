@@ -47,6 +47,9 @@ from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 import requests
+import urllib3
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 import config
 import database
@@ -429,8 +432,10 @@ def probe(service, eff=None):
         try:
             if t['kind'] == 'http':
                 url = t['url'].replace(_host(t['host']), h, 1)
+                # verify=False: mesh servers use self-signed certificates; this
+                # check asks whether the service answers, not who signed it.
                 r = requests.get(url, timeout=TIMEOUT, allow_redirects=bool(eff.get('follow_redirects')), stream=True,
-                                 headers={'User-Agent': 'aredn-monitor service check'})
+                                 headers={'User-Agent': 'aredn-monitor service check'}, verify=False)
                 try:
                     text = _body_text(r) if eff.get('keyword') else ''
                 finally:

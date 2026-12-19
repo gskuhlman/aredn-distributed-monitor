@@ -23,6 +23,7 @@ through notify.send, so channel secrets stay in notify's local config.
 """
 
 import json
+import re
 import logging
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -396,6 +397,159 @@ HYGIENE_FIX_LABEL = {'location': 'no location', 'location_plausible': 'location 
                      'polled': 'not read in the last day', 'timezone': 'clock not on Central time'}
 
 
+# Plain-language overview at the top of the report (_overview).
+OVERVIEW_SERVICE_PCT = 50        # an infrastructure service under this is "down"
+OVERVIEW_REBOOTS = 3             # an infrastructure radio rebooting this often is listed
+OVERVIEW_SILENT = timedelta(hours=1)   # infrastructure radio not heard this long before the end
+OVERVIEW_EPISODE = timedelta(minutes=15)  # route-count drops this close together are one episode
+OVERVIEW_OUTSIDE_UPTIME = 90     # other nodes under this uptime % are named
+
+
+def _route_episodes(start, end, infra):
+    """Babel route-count drops on infrastructure radios, grouped into episodes:
+    [{start, sites, radios, worst_pct}]. Several sites at once means the routes
+    went missing beyond our sites; one site means that site's own links."""
+    with database.get_connection() as conn:
+        rows = conn.execute("""SELECT timestamp, node_name, details FROM events WHERE event_type = 'route_count_drop'
+                               AND timestamp >= ? AND timestamp < ? ORDER BY timestamp""", (_fmt(start), _fmt(end))).fetchall()
+    eps = []
+    for ts, node, details in rows:
+        if node not in infra:
+            continue
+        t = datetime.strptime(ts[:19], '%Y-%m-%d %H:%M:%S')
+        m = re.search(r'\((\d+)% fewer\)', details or '')
+        pct = int(m.group(1)) if m else None
+        if not eps or t - eps[-1]['last'] > OVERVIEW_EPISODE:
+            eps.append({'start': ts[:19], 'last': t, 'sites': set(), 'radios': set(), 'worst_pct': None})
+        e = eps[-1]
+        e['last'] = t
+        e['sites'].add(infra[node] or '?')
+        e['radios'].add(node)
+        if pct is not None and (e['worst_pct'] is None or pct > e['worst_pct']):
+            e['worst_pct'] = pct
+    return [{'start': e['start'], 'sites': sorted(e['sites']), 'radios': len(e['radios']), 'worst_pct': e['worst_pct']}
+            for e in eps]
+
+
+def _overview(r, start, end):
+    """The week in a few lines, built from the other sections: how each site
+    ran, the backbone links, what needs attention at our sites, and the worst
+    nodes that are not ours. Each line names the section with the detail."""
+    infra = database.get_infrastructure_nodes()
+    stored = database.stored_node_names()
+    sites = r.get('site_uptime') if isinstance(r.get('site_uptime'), list) else []
+    outages = r.get('site_outages') if isinstance(r.get('site_outages'), list) else []
+    cause = {'power': 'power outage', 'network': 'network outage'}
+    site_lines = []
+    for x in sorted(sites, key=lambda x: x['site']):
+        line = {'site': x['site'], 'name': x['name'], 'uptime_pct': x['site_uptime_pct'], 'radios': x['radios'],
+                'radio_uptime_pct': x['radio_uptime_pct'], 'outages': []}
+        for o in outages:
+            if (o.get('site') or '').upper() == x['site'].upper():
+                line['outages'].append({'from': o['opened_at'][:16], 'to': (o.get('resolved_at') or '')[:16] or None,
+                                        'cause': cause.get(o.get('cause'), 'cause not known')})
+        site_lines.append(line)
+
+    backbone = {}
+    cap = r.get('capacity') if isinstance(r.get('capacity'), dict) and not _err(r.get('capacity')) else {}
+    for b in cap.get('backbone') or []:
+        a, _, z = b['link'].partition(' → ')
+        key = tuple(sorted((a, z)))
+        if b['capacity'] is not None:
+            backbone.setdefault(key, []).append(b['capacity'])
+    backbone_lines = [{'a': k[0], 'b': k[1], 'min_mbps': round(min(v)), 'max_mbps': round(max(v))}
+                      for k, v in sorted(backbone.items())]
+
+    attention = []
+    with database.get_connection() as conn:
+        for row in conn.execute(f"""SELECT name, last_seen FROM nodes WHERE name IN ({','.join('?' * len(infra)) or "''"})""",
+                                sorted(infra)):
+            if row['name'].lower() in stored or not row['last_seen']:
+                continue
+            seen = datetime.strptime(row['last_seen'][:19], '%Y-%m-%d %H:%M:%S')
+            if seen < end - OVERVIEW_SILENT:
+                attention.append({'kind': 'silent', 'node': row['name'], 'site': infra[row['name']],
+                                  'text': f"{row['name']} ({infra[row['name']]}) has not been heard from since {row['last_seen'][5:16]}"})
+        unadvertised = {(n, d.split('Service ', 1)[-1].split(' (', 1)[0]): ts[:16] for ts, n, d in conn.execute(
+            """SELECT timestamp, node_name, details FROM events WHERE event_type = 'service_unadvertised'
+               AND timestamp >= ? AND timestamp < ? ORDER BY timestamp""", (_fmt(start), _fmt(end)))}
+        reboots = conn.execute("""SELECT node_name, COUNT(*), MIN(timestamp), MAX(timestamp) FROM events
+                                  WHERE event_type = 'node_reboot' AND timestamp >= ? AND timestamp < ?
+                                  GROUP BY node_name""", (_fmt(start), _fmt(end))).fetchall()
+    sv = r.get('services') if isinstance(r.get('services'), dict) and not _err(r.get('services')) else {}
+    for x in sv.get('problems') or []:
+        if x['node_name'] in infra and x['availability_pct'] is not None and x['availability_pct'] < OVERVIEW_SERVICE_PCT:
+            gone = unadvertised.get((x['node_name'], x['service_name']))
+            attention.append({'kind': 'service', 'node': x['node_name'], 'site': infra[x['node_name']],
+                              'text': f"{x['service_name']} on {x['node_name']} answered {x['availability_pct']:g}% of "
+                                      f"{x['checks']} checks" + (f"; the node stopped advertising it on {gone[5:]}" if gone else '')})
+    for name, n, first, last in reboots:
+        if name in infra and n >= OVERVIEW_REBOOTS:
+            attention.append({'kind': 'reboots', 'node': name, 'site': infra[name],
+                              'text': f"{name} ({infra[name]}) rebooted {n} times ({first[5:16]} to {last[5:16]})"})
+    eps = _route_episodes(start, end, infra)
+    for e in (e for e in eps if len(e['sites']) > 1):
+        attention.append({'kind': 'routes', 'sites': e['sites'], 'start': e['start'],
+                          'text': f"Babel routes dropped {e['start'][5:16]} at {', '.join(e['sites'])} at once on "
+                                  f"{e['radios']} radio(s)" + (f" (up to {e['worst_pct']}% fewer)" if e['worst_pct'] is not None else '')
+                                  + ': the routes went missing beyond our sites'})
+    local = defaultdict(list)
+    for e in eps:
+        if len(e['sites']) == 1:
+            local[e['sites'][0]].append(e)
+    for site, es in sorted(local.items()):
+        worst = max((e['worst_pct'] for e in es if e['worst_pct'] is not None), default=None)
+        attention.append({'kind': 'routes', 'sites': [site], 'start': es[0]['start'], 'count': len(es),
+                          'text': f"Babel routes dropped {len(es)} time(s) only at {site}"
+                                  + (f" (up to {worst}% fewer, last {es[-1]['start'][5:16]})" if worst is not None else '')
+                                  + ": look at that site's links to the rest of the mesh"})
+    inf = r.get('infrastructure') if isinstance(r.get('infrastructure'), dict) and not _err(r.get('infrastructure')) else {}
+    if inf.get('links'):
+        attention.append({'kind': 'links', 'text': f"{len(inf['links'])} of {inf.get('links_total', 0)} infrastructure RF "
+                                                   "link(s) are not OK (see Infrastructure links)"})
+    for f in cap.get('flags') or []:
+        attention.append({'kind': 'capacity', 'text': f"{f['link']}: {f['flag']}"})
+
+    nodes = r.get('nodes') if isinstance(r.get('nodes'), list) else []
+    outside = [{'node': n['node'], 'uptime_pct': n['uptime_pct']} for n in nodes
+               if not n['infrastructure'] and n['uptime_pct'] is not None and n['uptime_pct'] < OVERVIEW_OUTSIDE_UPTIME]
+
+    down_sites = [s for s in site_lines if s['outages']]
+    if not sites:
+        verdict = 'No infrastructure sites are set up, so there is no site summary.'
+    elif not down_sites and not any(a['kind'] in ('silent', 'service') for a in attention):
+        verdict = 'A good week: every site stayed up and every infrastructure radio and service answered.'
+    elif not down_sites:
+        verdict = 'Every site stayed up, but some of our radios or services need attention.'
+    else:
+        verdict = ('Every site stayed up apart from ' + '; '.join(
+            f"{s['site']} ({', '.join(o['cause'] + ' ' + o['from'][5:] + (' – ' + o['to'][11:] if o['to'] else ', still down') for o in s['outages'])})"
+            for s in down_sites) + '.')
+    return {'verdict': verdict, 'sites': site_lines, 'backbone': backbone_lines,
+            'attention': attention, 'outside': outside[:5]}
+
+
+def _render_overview(o, short=False):
+    if not o or _err(o):
+        return [f"\nSummary: unavailable ({o['error']})"] if _err(o) else []
+    pct = lambda v: '?' if v is None else f'{v:g}%'
+    lines = ['\nSummary:', '  ' + o['verdict']]
+    if o['sites']:
+        lines.append('  Sites: ' + '; '.join(f"{s['site']} {pct(s['uptime_pct'])}" for s in o['sites']) + '.')
+    for b in o['backbone']:
+        rng = f"{b['min_mbps']}" if b['min_mbps'] == b['max_mbps'] else f"{b['min_mbps']}–{b['max_mbps']}"
+        lines.append(f"  Backbone {b['a']} ↔ {b['b']}: {rng} Mbps (nightly iPerf).")
+    att = o['attention'][:6] if short else o['attention']
+    if att:
+        lines.append('  Needs attention:')
+        lines.extend(f"    - {a['text']}." for a in att)
+        if len(o['attention']) > len(att):
+            lines.append(f"    - and {len(o['attention']) - len(att)} more in the full report.")
+    if o['outside']:
+        lines.append('  Lowest uptime, not ours: ' + ', '.join(f"{n['node']} {pct(n['uptime_pct'])}" for n in o['outside']) + '.')
+    return lines
+
+
 def build(end=None, days=7):
     end = end or datetime.now().replace(second=0, microsecond=0)
     start = end - timedelta(days=days)
@@ -417,6 +571,7 @@ def build(end=None, days=7):
     _section(out, 'capacity', _capacity)
     _section(out, 'spof', _spof)
     _section(out, 'weather', lambda: _weather(start, end))
+    _section(out, 'overview', lambda: _overview(out, start, end))
     return out
 
 
@@ -433,6 +588,7 @@ def render_text(r, short=False):
                      f"{h['starting_node_outages']} outage(s), {h['lost_scans']} lost scan(s). "
                      f"Nodes answering: {h['nodes_answering']}; really down {h['really_down']}, intermittent {h['intermittent']}. "
                      f"Warnings: {h['warning_events']}, reboots: {h['reboots']}, maintenance windows: {h['maintenance_windows']}.")
+    lines.extend(_render_overview(r.get('overview'), short))
 
     def block(title, items, fmt, limit):
         if _err(items):
