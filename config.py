@@ -234,7 +234,7 @@ LINK_BUDGET_TX_DBM = env_int("LINK_BUDGET_TX_DBM", 25)   # AREDN does not report
 # Saved every week (Reports tab "Weekly Report"); sent on the listed
 # notification channels (email, discord, ntfy, webhook) when any are set.
 WEEKLY_REPORT_ENABLED = env_bool("WEEKLY_REPORT_ENABLED", True)
-WEEKLY_REPORT_DAY = os.environ.get("WEEKLY_REPORT_DAY", "mon").strip().lower()[:3]
+WEEKLY_REPORT_DAY = os.environ.get("WEEKLY_REPORT_DAY", "sun").strip().lower()[:3]
 WEEKLY_REPORT_TIME = os.environ.get("WEEKLY_REPORT_TIME", "07:00")
 WEEKLY_REPORT_CHANNELS = [c.strip() for c in os.environ.get("WEEKLY_REPORT_CHANNELS", "").split(",") if c.strip()]
 # --- end Weekly report ---

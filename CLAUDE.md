@@ -486,7 +486,7 @@ Important settings in `config.py` and environment variables:
 - `MAINTENANCE_GRACE_MINUTES` (10): alarms and notifications stay held this long after a maintenance window ends.
 - `POWER_ADVISOR_MIN_SNR` (15, AREDN LQM's default minimum SNR) / `POWER_ADVISOR_MARGIN_DB` (6): power advisor thresholds.
 - `IPERF_SCHEDULE_ENABLED` (true), `IPERF_SCHEDULE_START` ("02:00"), `IPERF_SCHEDULE_END` ("04:30"), `IPERF_SCHEDULE_ROUNDS` (2), `IPERF_SCHEDULE_GAP_SECONDS` (30), `CAPACITY_DROP_PCT` (25): overnight iPerf and capacity flags.
-- `WEEKLY_REPORT_ENABLED` (true), `WEEKLY_REPORT_DAY` ("mon"), `WEEKLY_REPORT_TIME` ("07:00"), `WEEKLY_REPORT_CHANNELS` (empty = save only; the Reports tab setting overrides).
+- `WEEKLY_REPORT_ENABLED` (true), `WEEKLY_REPORT_DAY` ("sun"), `WEEKLY_REPORT_TIME` ("07:00"), `WEEKLY_REPORT_CHANNELS` (empty = save only; the Reports tab setting overrides).
 - `ELEVATION_ENABLED` (true), `ELEVATION_API_URL` (Open-Meteo), `ELEVATION_TIMEOUT_SECONDS` (15), `LINK_BUDGET_TX_DBM` (25): link budget terrain and assumed TX power.
 - `WEATHER_ENABLED` (true), `WEATHER_USER_AGENT` ("aredn-monitor (local)"; NWS asks for a contact, e.g. "aredn-monitor (you@example.com)"), `WEATHER_STATION` (empty = nearest NWS station), `WEATHER_POLL_MINUTES` (30), `WEATHER_BACKFILL_DAYS` (7), `WEATHER_TIMEOUT_SECONDS` (15).
 
