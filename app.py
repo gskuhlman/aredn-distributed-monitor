@@ -1052,6 +1052,21 @@ def api_service_remove():
     return jsonify({'removed': out})
 
 
+@app.route('/api/services/manual', methods=['POST'])
+def api_service_manual_add():
+    """Add (or change) a hand-entered service {node, name, link, ip?, note?}
+    (admins): a link its node does not advertise. Remove it with
+    /api/services/remove."""
+    if not auth.is_admin():
+        return jsonify({'error': 'That needs an admin', 'admin_required': True}), 403
+    body = request.get_json(silent=True) or {}
+    row, error = service_check.add_manual(body.get('node'), body.get('name'), body.get('link'), body.get('ip'),
+                                          body.get('note'), by=auth.current_callsign())
+    if error:
+        return _json_error(error)
+    return jsonify({'service': row})
+
+
 @app.route('/api/services/settings')
 def api_service_settings_get():
     """One service's check settings (effective, stored, defaults)."""
@@ -1084,9 +1099,9 @@ def api_service_settings_test():
     denied = auth.node_denied(node.lower())
     if denied:
         return denied
+    service_check.ensure_tables()
     with database.get_connection() as conn:
-        row = conn.execute('SELECT node_name, name, protocol, link, ip FROM services WHERE node_name = ? AND name = ?',
-                           (node, service)).fetchone()
+        row = next((r for r in service_check._services(conn) if r['node_name'] == node and r['name'] == service), None)
     if not row:
         return _json_error('no such service', 404)
     eff = service_check.defaults()

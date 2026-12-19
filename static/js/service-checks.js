@@ -14,6 +14,31 @@ const ServiceChecks = {
         document.getElementById('sc-run')?.addEventListener('click', () => this.run());
         document.getElementById('sc-all')?.addEventListener('change', () => this.render());
         if (typeof MuteControls !== 'undefined') MuteControls.bind(document.getElementById('sc-report'), () => this.load());
+        document.getElementById('sc-m-add')?.addEventListener('click', () => this.addManual());
+    },
+
+    async addManual() {
+        const v = id => document.getElementById(id).value.trim();
+        const status = document.getElementById('sc-m-status');
+        const btn = document.getElementById('sc-m-add');
+        btn.disabled = true;
+        status.textContent = 'Adding...';
+        try {
+            const r = await fetch('/api/services/manual', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ node: v('sc-m-node'), name: v('sc-m-name'), link: v('sc-m-link'), ip: v('sc-m-ip') })
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || 'failed');
+            status.textContent = `Added ${d.service.name}. Checking...`;
+            ['sc-m-name', 'sc-m-link', 'sc-m-ip'].forEach(id => { document.getElementById(id).value = ''; });
+            await this.run();
+            status.textContent = `Added ${d.service.name}.`;
+        } catch (error) {
+            status.textContent = `Not added: ${error.message}`;
+        } finally {
+            btn.disabled = false;
+        }
     },
 
     async load() {
@@ -61,12 +86,13 @@ const ServiceChecks = {
             : ` <small>(silenced ${m.until ? 'until ' + this.esc(m.until.slice(0, 16)) : 'until enabled'})</small>`;
         const el = document.getElementById('sc-report');
         const admin = typeof MuteControls !== 'undefined' && MuteControls.admin;
+        document.getElementById('sc-manual')?.classList.toggle('hidden', !admin);
         el.innerHTML = rows.length ? `<div class="table-scroll-wrapper"><table class="info-table diag-table">
             <thead><tr><th>State</th><th>Node</th><th>Service</th><th>Link</th><th>Last result</th><th>Last 50 checks · uptime</th><th>Last OK</th>${admin ? '<th></th>' : ''}</tr></thead>
             <tbody>${rows.map(s => `<tr>
                 <td><span class="diag-badge infra-badge-${badge[s.state] || 'info'}">${this.esc(label[s.state] || s.state)}</span></td>
                 <td><a href="/nodes/${encodeURIComponent(s.node_name)}">${this.esc(s.node_name)}</a></td>
-                <td>${this.esc(s.service_name)}${muteNote(s.mute)}</td>
+                <td>${this.esc(s.service_name)}${s.manual ? ' <small title="Entered by hand: the node does not advertise it">(hand-entered)</small>' : ''}${muteNote(s.mute)}</td>
                 <td class="sc-link">${this.esc(s.link || '')}</td>
                 <td>${s.ok === 1 ? `answered${s.last_ms != null ? ` in ${s.last_ms} ms` : ''}` : this.esc(s.last_error || '-')}</td>
                 <td>${ServiceHistory.cell(s.node_name, s.service_name, s.beats, s.uptime)}</td>

@@ -274,6 +274,9 @@ TABLES = {
     'service_check_daily': ('Measurements', 'Daily service check tallies.', {'ms_total': 'sum of ms'}),
     'service_seen': ('Measurements', 'First/last seen per advertised service.', {}),
     'service_mutes': ('Measurements', 'Service checks silenced or ignored.', {}),
+    'manual_services': ('App settings', 'Services entered by hand on Service Checks (links a node does not advertise); '
+                        'checked like advertised ones.', {'node_name': 'node the service is behind (its alarm waits for it)',
+                                                          'ip': 'address tried when the name does not resolve'}),
     'push_monitors': ('Measurements', 'Push (heartbeat) monitors: devices or scripts that call a secret URL every N '
                       'minutes; alarm when the calls stop (push_monitors.py).', {
         'token': 'SENSITIVE: the secret in the push URL /push/<token>', 'node_name': 'node it is attached to (optional)',

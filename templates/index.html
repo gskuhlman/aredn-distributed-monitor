@@ -592,6 +592,17 @@
                             </div>
                             <div id="sc-report"><p class="log-empty">Loading…</p></div>
                             <div id="sc-history"></div>
+                            <details id="sc-manual" class="hidden">
+                                <summary>Add a service by hand <small class="form-hint">a link its node does not advertise, such as a PBX web page (admins)</small></summary>
+                                <div class="mh-controls">
+                                    <input id="sc-m-node" type="text" placeholder="Node it is behind, e.g. nm5pb-eoc-vm" size="26">
+                                    <input id="sc-m-name" type="text" placeholder="Name, e.g. EOC PBX web" size="20">
+                                    <input id="sc-m-link" type="text" placeholder="https://pbx-eoc:8089/" size="28">
+                                    <input id="sc-m-ip" type="text" placeholder="IP if the name may not resolve" size="16">
+                                    <button id="sc-m-add" class="btn btn-secondary btn-small">Add</button>
+                                    <span id="sc-m-status" class="form-hint"></span>
+                                </div>
+                            </details>
                         </div>
 
                         <!-- Push monitors (#97, push-monitors.js) -->

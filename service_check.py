@@ -34,6 +34,11 @@ An admin can mute one service on one node (`service_mutes`, node page):
            the silence ends alarms on its next failed check.
   ignore   not probed at all and left out of the counts, until enabled again.
 Expired silences are dropped on the next run.
+Hand-entered services (`manual_services`, Service Checks "Add a service",
+admins): a link the node does not advertise, such as a PBX web page on a
+host behind a node that is not ours. Checked, alarmed and reported exactly
+like advertised ones (the alarm still needs their node up); never dropped as
+unadvertised; Remove deletes them.
 A device (a host on a node's LAN, Services & Devices page) is muted the same
 way under service_name `device:<ip>`; phones.py honours it for the phone at
 that IP (silence: no phone alarm; ignore: not pinged).
@@ -142,7 +147,67 @@ def ensure_tables():
                 PRIMARY KEY (node_name, service_name)
             )
         ''')
+        conn.execute('''
+            CREATE TABLE IF NOT EXISTS manual_services (
+                node_name TEXT NOT NULL,
+                name TEXT NOT NULL,
+                link TEXT NOT NULL,
+                ip TEXT,
+                note TEXT,
+                added_at DATETIME,
+                added_by TEXT,
+                PRIMARY KEY (node_name, name)
+            )
+        ''')
     _tables_ready = True
+
+
+MANUAL_NAME_MAX = 80
+
+
+def _services(conn):
+    """Advertised services plus the hand-entered ones (`manual: True`); an
+    advertised service wins when both have the same node and name."""
+    rows = [dict(r, manual=False) for r in conn.execute('SELECT node_name, name, protocol, link, ip FROM services')]
+    have = {(r['node_name'], r['name']) for r in rows}
+    rows += [dict(r, protocol=None, manual=True) for r in conn.execute(
+        'SELECT node_name, name, link, ip FROM manual_services ORDER BY node_name, name')
+        if (r['node_name'], r['name']) not in have]
+    return rows
+
+
+def manual_list():
+    ensure_tables()
+    with database.get_connection() as conn:
+        return [dict(r) for r in conn.execute('SELECT * FROM manual_services ORDER BY node_name, name')]
+
+
+def add_manual(node, name, link, ip=None, note=None, by=None, now=None):
+    """Add or replace one hand-entered service. `node` is the node whose
+    LAN (or own address) the service is on: its alarm waits for that node to
+    answer. Returns (row, error)."""
+    ensure_tables()
+    node, name, link = (node or '').strip(), (name or '').strip(), (link or '').strip()
+    ip = (ip or '').strip() or None
+    if not node or not name or not link:
+        return None, 'node, name and link are required'
+    if len(name) > MANUAL_NAME_MAX:
+        return None, f'name is longer than {MANUAL_NAME_MAX} characters'
+    t = target({'link': link})
+    if t['kind'] not in ('http', 'tcp'):
+        return None, f"that link can't be checked: {t.get('reason') or t['kind']}"
+    with database.get_connection() as conn:
+        found = conn.execute('SELECT name FROM nodes WHERE lower(name) = lower(?)', (node,)).fetchone()
+        if not found:
+            return None, f'no node named {node}'
+        row = {'node_name': found[0], 'name': name, 'link': link, 'ip': ip, 'note': (note or '').strip() or None,
+               'added_at': (now or datetime.now()).strftime(TS_FMT), 'added_by': by}
+        conn.execute('''INSERT OR REPLACE INTO manual_services (node_name, name, link, ip, note, added_at, added_by)
+                        VALUES (:node_name, :name, :link, :ip, :note, :added_at, :added_by)''', row)
+        # a changed link starts its check history over
+        conn.execute('DELETE FROM service_checks WHERE node_name = ? AND service_name = ? AND link IS NOT ?',
+                     (row['node_name'], name, link))
+    return row, None
 
 
 MUTE_MODES = ('silence', 'ignore')
@@ -479,7 +544,7 @@ def run(now=None, force=False):
     ensure_tables()
     now = now or datetime.now()
     with database.get_connection() as conn:
-        services = [dict(r) for r in conn.execute('SELECT node_name, name, protocol, link, ip FROM services')]
+        services = _services(conn)
         nodes = {r['name']: dict(r) for r in conn.execute('SELECT name, is_active, last_seen FROM nodes')}
         states = {(r['node_name'], r['service_name']): dict(r) for r in conn.execute('SELECT * FROM service_checks')}
         conn.execute('DELETE FROM service_mutes WHERE until IS NOT NULL AND until <= ?', (now.strftime(TS_FMT),))
@@ -697,7 +762,9 @@ def report(history=True):
         muted = mutes(conn, now)
         hist = beats_and_uptime(conn, now) if history else {}
         stored = all_settings(conn)
+        manual = {(m['node_name'], m['name']): dict(m) for m in conn.execute('SELECT * FROM manual_services')}
     for r in rows:
+        r['manual'] = (r['node_name'], r['service_name']) in manual
         h = hist.get((r['node_name'], r['service_name'])) or {}
         r['beats'] = h.get('beats', [])
         r['uptime'] = h.get('uptime', {})
@@ -718,6 +785,7 @@ def report(history=True):
         counts[r['state']] = counts.get(r['state'], 0) + 1
     last = max((r['last_check'] for r in rows if r['last_check']), default=None)
     return {'services': rows, 'counts': counts, 'last_check': last, 'mutes': mute_list,
+            'manual': sorted(manual.values(), key=lambda m: (m['node_name'], m['name'])),
             'mute_counts': mute_counts(muted),
             'silence_hours': list(SILENCE_HOURS),
             'interval_minutes': config.SERVICE_CHECK_INTERVAL_MINUTES, 'defaults': defaults(),
@@ -726,7 +794,7 @@ def report(history=True):
 
 # Tables holding per-service state that goes with the service (history in
 # service_probes / service_check_daily ages out on its own).
-_SERVICE_TABLES = (('services', 'name'), ('service_checks', 'service_name'), ('service_mutes', 'service_name'),
+_SERVICE_TABLES = (('services', 'name'), ('manual_services', 'name'), ('service_checks', 'service_name'), ('service_mutes', 'service_name'),
                    ('service_check_settings', 'service_name'), ('service_alert_recipients', 'service_name'),
                    ('service_seen', 'name'))
 
@@ -748,8 +816,9 @@ def remove(node, service):
     ensure_tables()
     with database.get_connection() as conn:
         known = conn.execute('SELECT 1 FROM services WHERE node_name = ? AND name = ? UNION '
+                             'SELECT 1 FROM manual_services WHERE node_name = ? AND name = ? UNION '
                              'SELECT 1 FROM service_checks WHERE node_name = ? AND service_name = ?',
-                             (node, service, node, service)).fetchone()
+                             (node, service, node, service, node, service)).fetchone()
         if not known:
             return None
         _remove(conn, [(node, service)])
