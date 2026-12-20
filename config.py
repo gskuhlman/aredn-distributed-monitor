@@ -214,7 +214,7 @@ WEATHER_TIMEOUT_SECONDS = env_int("WEATHER_TIMEOUT_SECONDS", 15)
 # Overnight iPerf runs on key links (RF links touching infrastructure plus any
 # added on the Reports tab), both directions, trended night to night.
 IPERF_SCHEDULE_ENABLED = env_bool("IPERF_SCHEDULE_ENABLED", True)
-IPERF_SCHEDULE_START = os.environ.get("IPERF_SCHEDULE_START", "02:00")   # local HH:MM
+IPERF_SCHEDULE_START = os.environ.get("IPERF_SCHEDULE_START", "02:00")   # HH:MM in SCHEDULE_TIME_ZONE
 IPERF_SCHEDULE_END = os.environ.get("IPERF_SCHEDULE_END", "04:30")       # stop starting tests after this
 IPERF_SCHEDULE_ROUNDS = env_int("IPERF_SCHEDULE_ROUNDS", 2)              # passes over the key links per night
 IPERF_SCHEDULE_GAP_SECONDS = env_int("IPERF_SCHEDULE_GAP_SECONDS", 30)   # pause between tests
@@ -492,4 +492,9 @@ def is_watched_node(node_name):
 # the club's official time; the monitor stores, shows and schedules in it.
 OFFICIAL_TIME_NODE = os.environ.get("OFFICIAL_TIME_NODE", "w0gq-col-ac3").strip().lower()
 OFFICIAL_TIME_ZONE_DEFAULT = os.environ.get("OFFICIAL_TIME_ZONE_DEFAULT", "UTC")
+# Night and morning jobs (weekly report, overnight iPerf, backups, nightly
+# self-test, WiFi survey) keep their times on this zone's wall clock, so they
+# stay at the club's quiet local hours (and follow daylight saving) while
+# everything else runs on official time.
+SCHEDULE_TIME_ZONE = os.environ.get("SCHEDULE_TIME_ZONE", "America/Chicago")
 OFFICIAL_TIME_ACTIVATE = env_bool("OFFICIAL_TIME_ACTIVATE", True)   # 0 = keep the process zone (tests)

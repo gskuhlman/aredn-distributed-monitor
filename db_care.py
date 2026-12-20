@@ -153,7 +153,8 @@ def report():
             'wal_bytes': _size(path + '-wal'), 'page_size': page_size, 'pages': pages, 'free_pages': free,
             'free_bytes': free * page_size, 'journal_mode': journal, 'tables': info, 'retention': retention,
             'backups': list_backups(), 'backup': {'enabled': config.BACKUP_ENABLED, 'dir': backup_dir(),
-                                                  'keep': config.BACKUP_KEEP, 'time': config.BACKUP_TIME},
+                                                  'keep': config.BACKUP_KEEP, 'time': config.BACKUP_TIME,
+                                                  'time_zone': __import__('official_time').schedule_label()},
             'task': dict(_state)}
 
 
@@ -294,4 +295,6 @@ def install(scheduler):
         except Exception as exc:
             logger.error('nightly database backup failed: %s', exc)
             database.log_event('database_backup_failed', None, f'Nightly backup failed: {exc}', 'warning')
-    scheduler.add_job(job, 'cron', hour=hh, minute=mm, id='db_backup', replace_existing=True)
+    import official_time
+    scheduler.add_job(job, 'cron', hour=hh, minute=mm, id='db_backup', replace_existing=True,
+                      timezone=official_time.schedule_zone())

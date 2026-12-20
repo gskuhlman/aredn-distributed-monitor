@@ -557,5 +557,6 @@ def nightly_job():
 def install(scheduler):
     # Always scheduled: with the survey off it only scans radios an operator
     # queued for tonight (and does nothing when the queue is empty).
+    import official_time
     scheduler.add_job(nightly_job, 'cron', hour=config.WIFI_SURVEY_HOUR, minute=15, id='wifi_survey',
-                      replace_existing=True)
+                      replace_existing=True, timezone=official_time.schedule_zone())

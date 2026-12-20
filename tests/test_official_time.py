@@ -135,3 +135,39 @@ def test_convert_history(tmp_path, zone_reset):
     assert settings['stored_time_zone'] == 'UTC' and 'time_zone_conversion' not in settings
     conn.close()
     assert official_time.convert_history(path)['converted'] is False     # once only
+
+
+def test_night_jobs_stay_on_central_hours(zone_reset, monkeypatch):
+    """Official time is UTC, but the night/morning jobs keep Central wall-clock times."""
+    from datetime import datetime
+    import capacity
+    import db_care
+    import selftest_history
+    import weekly_report
+    import wifi_survey
+    official_time.apply('UTC')
+    monkeypatch.setattr(config, 'SCHEDULE_TIME_ZONE', 'America/Chicago')
+    monkeypatch.setattr(config, 'IPERF_SCHEDULE_START', '02:00')
+    monkeypatch.setattr(config, 'IPERF_SCHEDULE_END', '04:30')
+    # 02:30 Central = 08:30 UTC in winter, 07:30 UTC in summer: stop at 04:30 Central.
+    assert capacity.window_end(datetime(2026, 12, 20, 8, 30)) == datetime(2026, 12, 20, 10, 30)
+    assert capacity.window_end(datetime(2026, 7, 1, 7, 30)) == datetime(2026, 7, 1, 9, 30)
+
+    class Sched:
+        def __init__(self):
+            self.jobs = {}
+
+        def add_job(self, fn, trigger, **kw):
+            self.jobs[kw['id']] = kw
+
+    s = Sched()
+    for k, v in {'IPERF_SCHEDULE_ENABLED': True, 'RF_STATS_ENABLED': True, 'WEEKLY_REPORT_ENABLED': True,
+                 'BACKUP_ENABLED': True, 'SELFTEST_NIGHTLY_ENABLED': True}.items():
+        monkeypatch.setattr(config, k, v)
+    capacity.install(s, lambda: None)
+    weekly_report.install(s, lambda: None)
+    db_care.install(s)
+    selftest_history.install(s)
+    wifi_survey.install(s)
+    for job in ('iperf_schedule', 'weekly_report', 'db_backup', 'selftest_nightly', 'wifi_survey'):
+        assert str(s.jobs[job]['timezone']) == 'America/Chicago', job

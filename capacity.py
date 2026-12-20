@@ -235,16 +235,17 @@ def _hhmm(value, default):
 
 def window_end(now=None):
     """Datetime after which no scheduled test starts (today's or tomorrow's)."""
-    now = now or _now()
+    import official_time
+    now = official_time.to_schedule(now or _now())      # the window is set in SCHEDULE_TIME_ZONE
     sh, sm = _hhmm(config.IPERF_SCHEDULE_START, (2, 0))
     eh, em = _hhmm(config.IPERF_SCHEDULE_END, (4, 30))
     start = now.replace(hour=sh, minute=sm, second=0, microsecond=0)
     if start > now:
-        start -= timedelta(days=1)
+        start = (start - timedelta(days=1)).replace(hour=sh, minute=sm)
     end = start.replace(hour=eh, minute=em)
     if end <= start:
-        end += timedelta(days=1)
-    return end
+        end = (end + timedelta(days=1)).replace(hour=eh, minute=em)
+    return official_time.from_schedule(end)
 
 
 def run_schedule(test_fn=None, deadline=None, rounds=None, gap=None, sleep=time.sleep):
@@ -314,9 +315,11 @@ def install(scheduler, job):
     """Add the nightly cron job (job = app-level wrapper calling run_schedule)."""
     if not config.IPERF_SCHEDULE_ENABLED or not config.RF_STATS_ENABLED:
         return
+    import official_time
     h, m = _hhmm(config.IPERF_SCHEDULE_START, (2, 0))
-    scheduler.add_job(job, 'cron', hour=h, minute=m, id='iperf_schedule', replace_existing=True)
-    logger.info('Scheduled iPerf nightly at %02d:%02d on key links', h, m)
+    scheduler.add_job(job, 'cron', hour=h, minute=m, id='iperf_schedule', replace_existing=True,
+                      timezone=official_time.schedule_zone())
+    logger.info('Scheduled iPerf nightly at %02d:%02d %s on key links', h, m, official_time.schedule_label())
 
 
 # --------------------------------------------------------------- report --
@@ -485,6 +488,7 @@ def report(hours=168):
     return {'generated_at': now.strftime(TS_FMT), 'hours': hours, 'links': rows_out,
             'schedule': {'enabled': config.IPERF_SCHEDULE_ENABLED and config.RF_STATS_ENABLED,
                          'start': f'{sh:02d}:{sm:02d}', 'end': config.IPERF_SCHEDULE_END,
+                         'time_zone': __import__('official_time').schedule_label(),
                          'rounds': config.IPERF_SCHEDULE_ROUNDS, 'key_links': len(keys),
                          'state': dict(schedule_state)},
             'frame_bytes': FRAME_BYTES, 'drop_pct': config.CAPACITY_DROP_PCT,

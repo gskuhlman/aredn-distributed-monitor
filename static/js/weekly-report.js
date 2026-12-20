@@ -51,7 +51,7 @@ const WeeklyReportPanel = {
         const d = this.data;
         const sch = d.schedule;
         document.getElementById('wr-hint').textContent = sch.enabled
-            ? `Built every ${sch.day} at ${sch.time} for the 7 days before.` : 'Scheduled report is off (WEEKLY_REPORT_ENABLED).';
+            ? `Built every ${sch.day} at ${sch.time}${sch.time_zone ? ' ' + sch.time_zone + ' time' : ''} for the 7 days before.` : 'Scheduled report is off (WEEKLY_REPORT_ENABLED).';
         document.getElementById('wr-channels').innerHTML = 'Send on: ' + this.CHANNELS.map(c =>
             `<label class="checkbox-label"><input type="checkbox" value="${c}" ${d.channels.includes(c) ? 'checked' : ''}> ${c}</label>`).join(' ')
             + ' <span class="form-hint">(channels set up under Admin &gt; Notifications)</span>';

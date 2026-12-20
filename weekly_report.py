@@ -804,5 +804,7 @@ def install(scheduler, job):
         h, m = (int(x) for x in config.WEEKLY_REPORT_TIME.split(':')[:2])
     except ValueError:
         h, m = 7, 0
-    scheduler.add_job(job, 'cron', day_of_week=day, hour=h, minute=m, id='weekly_report', replace_existing=True)
-    logger.info('Weekly report scheduled %s %02d:%02d', day, h, m)
+    import official_time
+    scheduler.add_job(job, 'cron', day_of_week=day, hour=h, minute=m, id='weekly_report', replace_existing=True,
+                      timezone=official_time.schedule_zone())
+    logger.info('Weekly report scheduled %s %02d:%02d %s', day, h, m, official_time.schedule_label())

@@ -67,7 +67,7 @@ const CapacityPanel = {
         const st = sch.state || {};
         const last = st.last_run;
         document.getElementById('cap-hint').textContent = (sch.enabled
-            ? `Overnight iPerf ${sch.start}–${sch.end}, ${sch.rounds} pass(es) over ${sch.key_links} key link direction(s)`
+            ? `Overnight iPerf ${sch.start}–${sch.end}${sch.time_zone ? ' ' + sch.time_zone + ' time' : ''}, ${sch.rounds} pass(es) over ${sch.key_links} key link direction(s)`
             : 'Overnight iPerf is off (IPERF_SCHEDULE_ENABLED)')
             + (st.running ? ` · running: ${st.done}/${st.planned}` : '')
             + (last ? ` · last run ${last.started.slice(5, 16)}: ${last.ok} ok, ${last.failed} failed${last.aborted ? ` (stopped: ${last.aborted})` : ''}` : '');

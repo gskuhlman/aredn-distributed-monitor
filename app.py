@@ -2708,7 +2708,8 @@ def api_weekly_reports():
     return jsonify({'reports': weekly_report.list_reports(),
                     'channels': weekly_report.get_channels(),
                     'schedule': {'enabled': config.WEEKLY_REPORT_ENABLED, 'day': config.WEEKLY_REPORT_DAY,
-                                 'time': config.WEEKLY_REPORT_TIME}})
+                                 'time': config.WEEKLY_REPORT_TIME,
+                                 'time_zone': official_time.schedule_label()}})
 
 
 @app.route('/api/weekly-reports/<int:report_id>')

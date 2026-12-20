@@ -200,7 +200,8 @@ def grid(names=None):
                      'previous_at': prev['generated_at'] if prev else None})
     rows.sort(key=lambda r: (r['run'] is None, RANK.get((r['run'] or {}).get('overall'), 5),
                              -((r['run'] or {}).get('n_fail') or 0), r['node_name']))
-    return {'nodes': rows, 'nightly_time': config.SELFTEST_NIGHTLY_TIME,
+    import official_time
+    return {'nodes': rows, 'nightly_time': f'{config.SELFTEST_NIGHTLY_TIME} {official_time.schedule_label()} time',
             'nightly_enabled': config.SELFTEST_NIGHTLY_ENABLED}
 
 
@@ -267,5 +268,7 @@ def install(scheduler):
     if not config.SELFTEST_NIGHTLY_ENABLED:
         return
     hh, mm = (int(x) for x in config.SELFTEST_NIGHTLY_TIME.split(':'))
+    import official_time
     scheduler.add_job(nightly, 'cron', hour=hh, minute=mm, id='selftest_nightly', replace_existing=True,
-                      max_instances=1, coalesce=True, misfire_grace_time=3600)
+                      max_instances=1, coalesce=True, misfire_grace_time=3600,
+                      timezone=official_time.schedule_zone())

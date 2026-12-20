@@ -16,6 +16,9 @@ is official time, and node clocks are judged against it (node_clock.py).
             2026-12-20). The database is copied first (BACKUP_NAME next to
             it). Dates (daily rollups) stay as they are; times inside report
             text and JSON stay as written.
+  schedule  the night / morning cron jobs keep their times in
+            SCHEDULE_TIME_ZONE (Central): `schedule_zone()` is passed to their
+            triggers, so they stay at the club's quiet local hours.
   learn     after each node-clock check `learn()` stores the reference node's
             zone; a change is logged as an event and takes effect at the next
             restart (redeploy), which converts the history again.
@@ -199,6 +202,27 @@ def describe(z=None):
 def short(z=None):
     """'UTC' / 'Central': the zone in running text ("2 h ahead of UTC")."""
     return name(z)
+
+
+def schedule_zone():
+    """ZoneInfo the night/morning cron jobs are set in (SCHEDULE_TIME_ZONE,
+    else the official zone)."""
+    return ZoneInfo(normalize(config.SCHEDULE_TIME_ZONE) or zone())
+
+
+def schedule_label():
+    """'Central' / 'UTC': the zone named next to a job's time."""
+    return name(normalize(config.SCHEDULE_TIME_ZONE) or zone())
+
+
+def to_schedule(naive):
+    """A naive official-time datetime as an aware one in the schedule zone."""
+    return naive.replace(tzinfo=ZoneInfo(zone())).astimezone(schedule_zone())
+
+
+def from_schedule(aware):
+    """Back to naive official time."""
+    return aware.astimezone(ZoneInfo(zone())).replace(tzinfo=None)
 
 
 def matches(value, z=None):
