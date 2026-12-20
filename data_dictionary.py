@@ -47,10 +47,12 @@ The monitor, on one PC on the mesh, does the following:
   incidents, notes and users.
 
 ## Conventions
-- **Times** are local wall-clock time (America/Chicago unless the monitor was
-  set up elsewhere), stored as text `YYYY-MM-DD HH:MM:SS` with no zone. They
-  sort and compare correctly as strings. `weather_observations` also has
-  `ts_utc`.
+- **Times** are wall-clock time in the official network time zone (the zone set
+  on W0GQ-COL-AC3: UTC since 2026-12-20; America/Chicago before, converted
+  then), stored as text `YYYY-MM-DD HH:MM:SS` with no zone. They sort and
+  compare correctly as strings. The `settings` row `stored_time_zone` names
+  the zone. Dates in daily tables (`day`) before 2026-12-20 are Central days.
+  `weather_observations` also has `ts_utc`.
 - **Node names** are AREDN hostnames in lower case, for example
   `w0gq-col-rkt-n`. The first part is the owner's callsign (`users.callsign`).
   For club nodes the second part is often a site code (COL, MMC, EOC). A name

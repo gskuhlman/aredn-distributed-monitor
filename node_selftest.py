@@ -615,7 +615,7 @@ def t_sys_clock(ctx, n):
         return _res(SKIP, detail='No clock reading yet (the clock check runs every few hours).')
     prob = st.get('problem')
     if not prob:
-        return _res(PASS, ' '.join(x for x in (st.get('node_time'), st.get('zone')) if x) or 'on Central time',
+        return _res(PASS, ' '.join(x for x in (st.get('node_time'), st.get('zone')) if x) or 'on official time',
                     f"Checked {st.get('checked_at')}.")
     return _res(FAIL if prob['kind'] == 'clock' else MARGINAL, prob['title'], prob['detail'], prob['advice'])
 

@@ -394,7 +394,7 @@ HYGIENE_FIX_LABEL = {'location': 'no location', 'location_plausible': 'location 
                      'firmware': 'firmware behind', 'description': 'no description',
                      'contact': 'no owner contact', 'name': 'name lacks a callsign', 'azimuth': 'no antenna azimuth',
                      'antenna': 'antenna model not set', 'height': 'no antenna height',
-                     'polled': 'not read in the last day', 'timezone': 'clock not on Central time'}
+                     'polled': 'not read in the last day', 'timezone': 'clock not on official time'}
 
 
 # Plain-language overview at the top of the report (_overview).

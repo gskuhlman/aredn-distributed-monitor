@@ -331,14 +331,15 @@ const NodePage = {
         const btn = '<button type="button" class="btn btn-small btn-secondary" id="node-clock-check">Check now</button>';
         if (!c) return `<tr><td>Clock:</td><td id="node-clock-cell">Not read yet ${btn}</td></tr>`;
         const off = c.offset_minutes;
-        const rel = off == null ? '' : Math.abs(off) < 3 ? 'same as Central'
-            : `${Math.abs(off) >= 90 ? (Math.abs(off) / 60).toFixed(0) + ' h' : Math.abs(off) + ' min'} ${off > 0 ? 'ahead of' : 'behind'} Central`;
+        const tz = (window.OfficialTime && window.OfficialTime.name) || 'official time';
+        const rel = off == null ? '' : Math.abs(off) < 3 ? `same as ${tz}`
+            : `${Math.abs(off) >= 90 ? (Math.abs(off) / 60).toFixed(0) + ' h' : Math.abs(off) + ' min'} ${off > 0 ? 'ahead of' : 'behind'} ${tz}`;
         const zone = c.zone ? c.zone.toUpperCase() : null;
         const shown = c.via === 'uci' ? `time zone ${c.zone || 'not set'} (SSH settings)`
             : [zone ? `shows ${zone}` : 'shows', rel ? `(${rel})` : '', c.source ? `· time from ${c.source}` : ''].filter(Boolean).join(' ');
         const p = c.problem;
         const state = p ? `<span class="${p.kind === 'no_source' ? 'cm-note' : 'cm-warn'}">${e(p.title)}</span>`
-            : (c.central ? 'On Central time' : 'Not judged (old reading)');
+            : (c.central ? `On official time (${tz})` : 'Not judged (old reading)');
         const ago = this.agoText(c.checked_at);
         return `<tr><td>Clock:</td><td id="node-clock-cell">${e(shown)} · ${state}
             <small title="The node's clock showed ${e(c.node_time || '?')} at ${e(c.checked_at)}">read ${e((c.checked_at || '').slice(11, 16))}${ago ? ` (${e(ago)})` : ''}</small> ${btn}

@@ -17,7 +17,7 @@ COPY . .
 
 # Everything the app writes lives under /data (one volume to back up).
 ENV PYTHONUNBUFFERED=1 \
-    TZ=America/Chicago \
+    TZ=UTC \
     DATABASE_PATH=/data/aredn_monitor.db \
     BACKUP_DIR=/data/backups \
     OFFLINE_MAP_DIR=/data/maps \

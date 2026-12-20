@@ -387,7 +387,7 @@ def render(d, title='Mesh Network Status', hygiene_details=True, voip=True):
         out.append(_h('Node setup checklist', 2))
         out.append(f'<p style="margin:0 0 8px;font-size:13px;{MUTED}">The setup score (0–100) checks that a node '
                    'has its location, current firmware, a description, a way to reach the owner, a callsign name, '
-                   'antenna azimuth, model and height, its clock on Central time, and that the monitor could read '
+                   'antenna azimuth, model and height, its clock on the official network time, and that the monitor could read '
                    'it in the last day. '
                    'Owners: these are the fixes that would raise your score.</p>')
         if todo:

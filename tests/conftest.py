@@ -18,6 +18,8 @@ if ROOT not in sys.path:
 os.environ.setdefault('COUCH_URL', '')
 os.environ.setdefault('ELEVATION_ENABLED', '0')
 os.environ.setdefault('WEATHER_ENABLED', '0')
+# Importing app must not switch the test process to the official zone.
+os.environ.setdefault('OFFICIAL_TIME_ACTIVATE', '0')
 
 import config  # noqa: E402
 import database  # noqa: E402

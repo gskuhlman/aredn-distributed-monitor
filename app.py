@@ -30,6 +30,10 @@ import html
 from datetime import datetime, timedelta
 
 import config
+# Official time zone (W0GQ-COL-AC3's setting) before anything reads the clock
+# zone: the scheduler below takes it from TZ when it is built.
+import official_time
+official_time.activate()
 import database
 import scanner
 import rf_stats
@@ -174,7 +178,8 @@ job_defaults = {
     'max_instances': 1,  # Only one instance of each job at a time
     'misfire_grace_time': 60  # Allow 60 seconds grace period for misfires
 }
-scheduler = BackgroundScheduler(executors=executors, job_defaults=job_defaults)
+scheduler = BackgroundScheduler(executors=executors, job_defaults=job_defaults,
+                                timezone=official_time.zone())
 
 # Track scan state
 scan_state = {
@@ -955,7 +960,8 @@ def run_node_clock_task(names=None):
 
 @app.route('/api/node-clock')
 def api_node_clock():
-    return jsonify({'nodes': node_clock.states(), 'tz': local_time.label(),
+    return jsonify({'nodes': node_clock.states(), 'tz': local_time.label(), 'zone': official_time.zone(),
+                    'reference_node': config.OFFICIAL_TIME_NODE,
                     'max_offset_minutes': config.NODE_CLOCK_MAX_OFFSET_MINUTES})
 
 
@@ -4733,8 +4739,14 @@ if __name__ == '__main__':
     logger.info("Starting AREDN Network Monitor")
     signal.signal(signal.SIGTERM, handle_sigterm)
 
+    # Stored times follow the official zone: convert them once when it changed.
+    try:
+        official_time.convert_history()
+    except Exception as exc:
+        logger.error("Official time: converting stored times failed: %s", exc)
     # Initialize database
     database.init_db()
+    official_time.record_stored_zone()
 
     # Only start scheduler in the main process (not the reloader)
     # When debug=True, Flask uses a reloader that spawns a child process

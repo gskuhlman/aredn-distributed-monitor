@@ -1058,9 +1058,10 @@ def _check_rate_vs_snr(f, scope):
 
 
 def _check_clocks(f, scope):
-    """Nodes whose clock is not on Central time or not set (node_clock.py:
+    """Nodes whose clock is not on the official time zone or not set (node_clock.py:
     read from each node's status page every few hours)."""
     import node_clock
+    import official_time
     infra = set(database.get_infrastructure_node_names())
     quiet = database.quiet_node_names()
     others = {}
@@ -1086,8 +1087,8 @@ def _check_clocks(f, scope):
         f.add('warning' if warn else 'info', 'timezone',
               f"Clock or time zone wrong on {len(names)} non-infrastructure node{'s' if len(names) != 1 else ''}",
               names, '; '.join(parts) + '. Each node page shows its reading and the fix.',
-              "Ask the owners to set the time zone to Central (America/Chicago) by clicking the clock on the "
-              "node's status page, and an NTP server if the clock itself is wrong.",
+              f"Ask the owners to set the time zone to {official_time.describe()}, the official network time, "
+              "by clicking the clock on the node's status page, and an NTP server if the clock itself is wrong.",
               {'source': 'node_clock', 'summary': True, 'by_kind': others})
 
 

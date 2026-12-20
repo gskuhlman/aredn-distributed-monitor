@@ -134,7 +134,7 @@ def score_node(n, latest, now, bad_location, notes=(), clock=None, portable=Fals
     seen = n.get('last_seen')
     polled = bool(n.get('is_active')) and bool(seen) and seen[:19] >= (now - timedelta(days=1)).strftime(TS_FMT)
     check('polled', 10, polled, 'The scanner could not read this node in the last day.')
-    # Central time (node_clock.py): only judged once the node's clock was read.
+    # Official time zone (node_clock.py): only judged once the node's clock was read.
     if clock and clock.get('central') is not None:
         import node_clock
         check('timezone', 5, bool(clock['central']), node_clock.describe(clock))

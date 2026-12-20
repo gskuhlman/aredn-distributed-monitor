@@ -15,7 +15,7 @@ services:
       # ./data lands inside Portainer's own stack folder).
       - ${DATA_DIR:-./data}:/data
     environment:
-      TZ: America/Chicago
+      TZ: UTC   # official network time (official_time.py sets the process zone from W0GQ-COL-AC3 anyway)
       COLLECTOR_ID: ${COLLECTOR_ID:-collector-workstation}
       COLLECTOR_SITE: ${COLLECTOR_SITE:-}
       # PORT: "5000"

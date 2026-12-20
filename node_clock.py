@@ -1,14 +1,17 @@
-"""Node clock and time zone (hygiene "Central time").
+"""Node clock and time zone (hygiene "official time").
 
 sysinfo.json carries no time zone, but the AREDN status page's clock widget
 does: `<div class="t">1:49 pm</div><div class="s">cst (ntp)</div>` = the node's
 local time, its zone abbreviation and the time source. `check_all()` (own job
 every `NODE_CLOCK_HOURS`, gated by gateway.py) reads `/a/status` of every
-active node and compares the shown time with this PC's local (Central) clock:
-within `NODE_CLOCK_MAX_OFFSET_MINUTES` = on Central time. A node whose page
-can't be read falls back to the time zone in its newest SSH `uci` snapshot
-(`system.@system[0].timezone`, Central = `CST6CDT...`). SQLite `node_clock`.
-Nodes left on AREDN's default (UTC) log and show times 5-6 hours off.
+active node and compares the shown time with this PC's clock, which runs on
+the official network zone (official_time.py: the zone set on
+OFFICIAL_TIME_NODE, W0GQ-COL-AC3; UTC since 2026-12-20): within
+`NODE_CLOCK_MAX_OFFSET_MINUTES` = on official time. A node whose page can't be
+read falls back to the time zone in its newest SSH `uci` snapshot
+(`system.@system[0].timezone` / `zonename`). SQLite `node_clock` (column
+`central` = on the official zone; the name is from when that was Central).
+After each check `official_time.learn()` picks up the reference node's zone.
 """
 
 import logging
@@ -21,11 +24,10 @@ import requests
 import config
 import database
 import gateway
+import official_time
 
 logger = logging.getLogger(__name__)
 TS_FMT = '%Y-%m-%d %H:%M:%S'
-CENTRAL_ZONES = {'cst', 'cdt', 'central', 'america/chicago'}
-CENTRAL_POSIX = re.compile(r'^\s*CST6CDT', re.I)
 CLOCK_RE = re.compile(r'<div class="t">\s*([^<]+?)\s*</div>\s*<div class="s">\s*([^<]*?)\s*</div>', re.I)
 TIME_RE = re.compile(r'^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?$', re.I)
 SOURCE_RE = re.compile(r'^(.*?)\s*\(([^)]*)\)\s*$')
@@ -67,12 +69,12 @@ def parse_status(text, now=None):
 
 
 def judge(parsed):
-    """True = on Central time; the shown time decides, the label only when no time."""
+    """True = on official time; the shown time decides, the label only when no time."""
     if parsed is None:
         return None
     if parsed.get('offset_minutes') is not None:
         return abs(parsed['offset_minutes']) <= config.NODE_CLOCK_MAX_OFFSET_MINUTES
-    return (parsed.get('zone') or '') in CENTRAL_ZONES
+    return official_time.matches(parsed.get('zone'))
 
 
 def from_uci(text):
@@ -82,7 +84,7 @@ def from_uci(text):
     if not m and not t:
         return None
     zone = (m.group(1) if m else '') or (t.group(1) if t else '')
-    central = bool(t and CENTRAL_POSIX.match(t.group(1))) or zone.lower() in CENTRAL_ZONES
+    central = official_time.matches(m.group(1) if m else '') or official_time.matches(t.group(1) if t else '')
     return {'zone': zone or None, 'central': central}
 
 
@@ -144,6 +146,11 @@ def check_all(names=None, fetcher=fetch, now=None):
                 if cur.rowcount:
                     continue
             conn.execute('INSERT OR REPLACE INTO node_clock VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', r)
+        try:
+            official_time.learn(conn, lambda msg: database.log_event(
+                'official_time_zone_changed', config.OFFICIAL_TIME_NODE, msg, 'warning'))
+        except Exception as exc:
+            logger.warning('official time zone check failed: %s', exc)
     good = [r for r in rows if r[6] is not None]
     return {'aborted': None, 'checked': len(good), 'central': sum(1 for r in good if r[6]),
             'off': sorted(r[0] for r in good if not r[6]), 'failed': len(rows) - len(good)}
@@ -185,14 +192,14 @@ def problem(row, now=None):
         return None
     if off is not None and abs(off) % 60 > 10 and 60 - abs(off) % 60 > 10:
         return {'kind': 'clock', 'title': 'Clock not set',
-                'detail': f"Its clock shows {shown}, {abs(off)} min {'ahead of' if off > 0 else 'behind'} Central: "
+                'detail': f"Its clock shows {shown}, {abs(off)} min {'ahead of' if off > 0 else 'behind'} {official_time.short()}: "
                           'the time itself is wrong, not just the zone' + ('; it has no time source' if no_source else '') + '.',
-                'advice': 'Set an NTP server on the node (Basic settings, Time) and its time zone to Central '
-                          '(America/Chicago); check that it can reach the NTP server.'}
+                'advice': 'Set an NTP server on the node (Basic settings, Time) and its time zone to '
+                          f'{official_time.describe()}, the official network time; check that it can reach the NTP server.'}
     what = describe(row).split(': ', 1)[1].split('. Click')[0]
     return {'kind': 'zone', 'title': 'Wrong time zone', 'detail': what[:1].upper() + what[1:] + '.',
-            'advice': "Set the node's time zone to Central (America/Chicago): click the clock on the node's status "
-                      'page. Its logs and times then match the club\'s.'}
+            'advice': f"Set the node's time zone to {official_time.describe()}, the official network time: click the "
+                      "clock on the node's status page. Its logs and times then match the club's."}
 
 
 def node_state(name):
@@ -204,21 +211,35 @@ def node_state(name):
 
 
 def describe(row):
-    """Fix text for a node not on Central time."""
+    """Fix text for a node not on the official time zone."""
     off = row.get('offset_minutes')
     zone = row.get('zone')
     if off is not None:
         hours = abs(off) / 60
         when = f"{hours:.0f} h" if abs(off) >= 90 else f"{abs(off)} min"
         ahead = 'ahead of' if off > 0 else 'behind'
-        likely = ' (looks like UTC, the AREDN default)' if abs(abs(off) - 300) <= 15 or abs(abs(off) - 360) <= 15 else ''
-        clock = f"its clock shows {row.get('node_time')}" + (f" {zone}" if zone else '') + f", {when} {ahead} Central{likely}"
+        likely = _likely_zone(off)
+        clock = (f"its clock shows {row.get('node_time')}" + (f" {zone}" if zone else '')
+                 + f", {when} {ahead} {official_time.short()}{likely}")
         if row.get('source') and row['source'].lower() in ('none', 'local'):
             clock += '; it has no time source either (set an NTP server)'
     else:
         clock = f"its time zone is {zone or 'not set'}"
-    return (f"Set the node's time zone to Central (America/Chicago): {clock}. "
+    return (f"Set the node's time zone to {official_time.describe()}, the official network time: {clock}. "
             "Click the clock on the node's status page to change it, so its logs and times match the club's.")
+
+
+def _likely_zone(off):
+    """' (looks like Central time)' when a whole-hour offset matches a common zone."""
+    now = datetime.now().astimezone()
+    here = now.utcoffset().total_seconds() / 60
+    for z in ('UTC', 'America/Chicago', 'America/New_York', 'America/Denver', 'America/Los_Angeles'):
+        if z == official_time.zone():
+            continue
+        there = now.astimezone(official_time.ZoneInfo(z)).utcoffset().total_seconds() / 60
+        if abs(off - (there - here)) <= 15:
+            return ' (looks like UTC, the AREDN default)' if z == 'UTC' else f' (looks like {official_time.name(z)} time)'
+    return ''
 
 
 def install(scheduler, job):

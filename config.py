@@ -467,10 +467,12 @@ COMMDECK_DIR = os.environ.get("COMMDECK_DIR", os.path.join(os.path.dirname(os.pa
 COMMDECK_TOKEN = os.environ.get("COMMDECK_TOKEN", "")
 COMMDECK_FIRST_HOURS = env_int("COMMDECK_FIRST_HOURS", 48)   # history read on the first API pull
 COMMDECK_MAX_PAGES = env_int("COMMDECK_MAX_PAGES", 25)       # pages of 2000 per run
-# Time zone labels (local_time.py): every stored and shown time is this PC's local time.
-TIME_ZONE_NAME = os.environ.get("TIME_ZONE_NAME", "Central")
-TIME_ZONE_ABBRS = tuple((os.environ.get("TIME_ZONE_ABBRS") or "CST,CDT").split(",")[:2])
-# Node clock / time-zone check (node_clock.py, hygiene "Central time").
+# Time zone labels (local_time.py): every stored and shown time is local time in
+# the official zone (OFFICIAL_TIME_NODE below); its name and abbreviations come
+# from official_time.py unless these are set.
+TIME_ZONE_NAME = os.environ.get("TIME_ZONE_NAME", "")
+TIME_ZONE_ABBRS = tuple(os.environ["TIME_ZONE_ABBRS"].split(",")[:2]) if os.environ.get("TIME_ZONE_ABBRS") else ()
+# Node clock / time-zone check (node_clock.py, hygiene "official time").
 NODE_CLOCK_ENABLED = env_bool("NODE_CLOCK_ENABLED", True)
 NODE_CLOCK_HOURS = env_int("NODE_CLOCK_HOURS", 6)
 NODE_CLOCK_MAX_OFFSET_MINUTES = env_int("NODE_CLOCK_MAX_OFFSET_MINUTES", 10)
@@ -485,3 +487,9 @@ def is_watched_node(node_name):
         return True
     name = node_name.lower()
     return any(token in name for token in WATCHED_NODES)
+
+# Official network time (official_time.py): the time zone set on this node is
+# the club's official time; the monitor stores, shows and schedules in it.
+OFFICIAL_TIME_NODE = os.environ.get("OFFICIAL_TIME_NODE", "w0gq-col-ac3").strip().lower()
+OFFICIAL_TIME_ZONE_DEFAULT = os.environ.get("OFFICIAL_TIME_ZONE_DEFAULT", "UTC")
+OFFICIAL_TIME_ACTIVATE = env_bool("OFFICIAL_TIME_ACTIVATE", True)   # 0 = keep the process zone (tests)
